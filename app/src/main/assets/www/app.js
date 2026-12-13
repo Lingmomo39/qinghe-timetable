@@ -458,7 +458,11 @@
       try { window.AndroidBridge.updateWidget(widgetPayload()); } catch (e) {}
     }
     if (state.view === 'export') requestAnimationFrame(drawPreview);
-    if (!keepScroll && lastView !== state.view) window.scrollTo(0, 0);
+    if (!keepScroll && lastView !== state.view) {
+      var toTop = function () { try { window.scrollTo(0, 0); } catch (e) {} };
+      toTop();
+      requestAnimationFrame(toTop);
+    }
     lastView = state.view;
   }
 
