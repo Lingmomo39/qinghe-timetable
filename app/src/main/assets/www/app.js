@@ -159,6 +159,9 @@
 
   /* ---------------- 主题 ---------------- */
   function applyTheme() {
+    document.body.classList.add('theme-fade');
+    clearTimeout(applyTheme._t);
+    applyTheme._t = setTimeout(function () { document.body.classList.remove('theme-fade'); }, 340);
     Monet.apply(S.dark ? (S.darkSeed || S.seed) : S.seed, S.dark);
     document.documentElement.setAttribute('data-dark', S.dark ? '1' : '0');
     var meta = document.querySelector('meta[name=theme-color]');
@@ -468,6 +471,7 @@
     else Poster.draw(cv, cfg);
     return cv;
   }
+  var navStretchTimer = null;
   function updateNavIndicator() {
     var el = document.getElementById('navInd');
     if (!el) return;
@@ -483,6 +487,13 @@
       return;
     }
     el.style.transform = 'translateX(' + (idx * 100) + '%)';
+    el.classList.remove('stretch');
+    void el.offsetWidth;
+    el.style.transition = 'transform .52s cubic-bezier(.34,1.28,.52,1)';
+    el.style.transition += ', width .52s cubic-bezier(.34,1.28,.52,1)';
+    el.classList.add('stretch');
+    clearTimeout(navStretchTimer);
+    navStretchTimer = setTimeout(function () { el.classList.remove('stretch'); }, 300);
   }
 
   function drawPreview() {
