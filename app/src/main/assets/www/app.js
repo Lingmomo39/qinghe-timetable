@@ -340,7 +340,7 @@
   };
 
   function vTools() {
-    var s = '<header class="appbar"><div class="title"><p class="eyebrow">工具箱</p><h1>20 个工具<small>全在本机跑，不联网</small></h1></div></header>';
+    var s = '<header class="appbar"><div class="title"><p class="eyebrow">工具箱</p><h1>21 个工具<small>全在本机跑，不联网</small></h1></div></header>';
     s += '<div class="hero-pill"><div class="menu"><div><span></span><span></span><span></span></div></div>' +
       '<div><b>课程表工具</b><em><i></i>本机 · 离线可用</em></div></div>';
     s += '<div class="tools">';
