@@ -442,8 +442,297 @@
     }).join('\r\n');
   }
 
+
+  /* ---------------- 表格风课表 ---------------- */
+  function drawTable(cv, cfg) {
+    var th = THEMES[cfg.theme] || THEMES.sakura;
+    cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    // 顶部条
+    ctx.fillStyle = th.bg;
+    ctx.fillRect(0, 0, W, 190);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = th.text;
+    ctx.font = '700 66px "PingFang SC","HarmonyOS Sans SC",sans-serif';
+    ctx.fillText(String(cfg.title || '课程表').replace(/\s+/g, ''), 96, 86);
+    ctx.font = '500 28px "PingFang SC",sans-serif';
+    ctx.fillStyle = 'rgba(60,50,60,.62)';
+    ctx.fillText(cfg.footer || '', 98, 146);
+
+    var left = 96, right = W - 96, top = 268, bottom = H - 132;
+    var labelW = 170;
+    var colW = (right - left - labelW) / 5;
+    var headH = 96;
+    var rowH = (bottom - top - headH) / 8;
+    var lineC = '#e3e8f2';
+    var days = ['星期一', '星期二', '星期三', '星期四', '星期五'];
+    var names = ['第一节', '第二节', '第三节', '第四节', '第五节', '第六节', '第七节', '第八节'];
+
+    // 表头底色
+    ctx.fillStyle = '#f7f9fd';
+    ctx.fillRect(left, top, right - left, headH);
+
+    // 表头文字
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#31405c';
+    ctx.font = '600 30px "PingFang SC","HarmonyOS Sans SC",sans-serif';
+    ctx.fillText('节 次', left + labelW / 2, top + headH / 2);
+
+    for (var d = 0; d < 5; d++) {
+      var hx = left + labelW + d * colW;
+      ctx.fillStyle = th.heads[d % th.heads.length];
+      ctx.globalAlpha = 0.85;
+      ctx.fillRect(hx + 2, top + 8, colW - 4, headH - 10);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '600 30px "PingFang SC","HarmonyOS Sans SC",sans-serif';
+      ctx.fillText(days[d], hx + colW / 2, top + headH / 2);
+    }
+
+    // 行
+    for (var r = 0; r < 8; r++) {
+      var ry = top + headH + r * rowH;
+      if (r % 2 === 1) {
+        ctx.fillStyle = '#fafcff';
+        ctx.fillRect(left, ry, right - left, rowH);
+      }
+      ctx.fillStyle = '#31405c';
+      ctx.font = '600 28px "PingFang SC","HarmonyOS Sans SC",sans-serif';
+      ctx.fillText(names[r], left + labelW / 2, ry + rowH / 2);
+
+      for (var c = 0; c < 5; c++) {
+        var l = cfg.grid[c] && cfg.grid[c][r];
+        if (!l) continue;
+        var cx2 = left + labelW + c * colW + colW / 2;
+        ctx.fillStyle = '#2b3550';
+        ctx.font = '500 38px "PingFang SC","HarmonyOS Sans SC",sans-serif';
+        ctx.fillText(l.name, cx2, ry + rowH / 2);
+      }
+    }
+
+    // 网格线
+    ctx.strokeStyle = lineC;
+    ctx.lineWidth = 2;
+    for (var i = 0; i <= 8; i++) {
+      var y = top + headH + i * rowH;
+      ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(left, bottom); ctx.stroke();
+    for (var j = 0; j <= 5; j++) {
+      var x = left + labelW + j * colW;
+      ctx.beginPath(); ctx.moveTo(x, top + (j === 0 ? 0 : headH)); ctx.lineTo(x, bottom); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(right, top); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(left, bottom); ctx.lineTo(right, bottom); ctx.stroke();
+
+    // 外框
+    ctx.strokeStyle = '#d3dbea';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(left, top, right - left, bottom - top);
+
+    // 页脚
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#9aa5bb';
+    ctx.font = '400 24px "PingFang SC",sans-serif';
+    ctx.fillText('青禾课程表 · ' + (cfg.footer || ''), right, H - 64);
+    return cv;
+  }
+
+  /* ---------------- 迷你 ZIP（store 模式） ---------------- */
+  var CRCT = (function () {
+    var t = new Int32Array(256);
+    for (var n = 0; n < 256; n++) {
+      var c = n;
+      for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      t[n] = c;
+    }
+    return t;
+  })();
+  function crc32(buf) {
+    var c = 0xffffffff;
+    for (var i = 0; i < buf.length; i++) c = CRCT[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  function zipStore(files) {
+    var enc = new TextEncoder();
+    var parts = [], central = [], offset = 0;
+    files.forEach(function (f) {
+      var name = enc.encode(f.name);
+      var data = f.data;
+      var crc = crc32(data);
+      var lh = new Uint8Array(30 + name.length);
+      var dv = new DataView(lh.buffer);
+      dv.setUint32(0, 0x04034b50, true);
+      dv.setUint16(4, 20, true);
+      dv.setUint16(6, 0x0800, true);
+      dv.setUint16(8, 0, true);
+      dv.setUint32(14, crc, true);
+      dv.setUint32(18, data.length, true);
+      dv.setUint32(22, data.length, true);
+      dv.setUint16(26, name.length, true);
+      lh.set(name, 30);
+      parts.push(lh, data);
+
+      var cd = new Uint8Array(46 + name.length);
+      var dv2 = new DataView(cd.buffer);
+      dv2.setUint32(0, 0x02014b50, true);
+      dv2.setUint16(4, 20, true);
+      dv2.setUint16(6, 20, true);
+      dv2.setUint16(8, 0x0800, true);
+      dv2.setUint32(16, crc, true);
+      dv2.setUint32(20, data.length, true);
+      dv2.setUint32(24, data.length, true);
+      dv2.setUint16(28, name.length, true);
+      dv2.setUint32(42, offset, true);
+      cd.set(name, 46);
+      central.push(cd);
+      offset += lh.length + data.length;
+    });
+    var cdSize = central.reduce(function (a, c) { return a + c.length; }, 0);
+    var eocd = new Uint8Array(22);
+    var dv3 = new DataView(eocd.buffer);
+    dv3.setUint32(0, 0x06054b50, true);
+    dv3.setUint16(8, files.length, true);
+    dv3.setUint16(10, files.length, true);
+    dv3.setUint32(12, cdSize, true);
+    dv3.setUint32(16, offset, true);
+
+    var total = offset + cdSize + 22;
+    var out = new Uint8Array(total), pos = 0;
+    parts.concat(central).concat([eocd]).forEach(function (p) { out.set(p, pos); pos += p.length; });
+    return out;
+  }
+  function xmlEsc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c];
+    });
+  }
+
+  /* ---------------- xlsx ---------------- */
+  function buildXlsx(cfg) {
+    var rows = gridOf(cfg);
+    var enc = new TextEncoder();
+    var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<cols><col min="1" max="1" width="12" customWidth="1"/><col min="2" max="6" width="16" customWidth="1"/></cols>' +
+      '<sheetData>';
+    rows.forEach(function (r, ri) {
+      sheet += '<row r="' + (ri + 1) + '">';
+      r.forEach(function (cell, ci) {
+        var ref = String.fromCharCode(65 + ci) + (ri + 1);
+        sheet += '<c r="' + ref + '" t="inlineStr" s="' + (ri === 0 ? 1 : 0) + '"><is><t>' +
+          xmlEsc(cell) + '</t></is></c>';
+      });
+      sheet += '</row>';
+    });
+    sheet += '</sheetData></worksheet>';
+
+    var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<fonts count="2"><font><sz val="12"/><name val="等线"/></font><font><b/><sz val="12"/><name val="等线"/></font></fonts>' +
+      '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
+      '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+      '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>' +
+      '</styleSheet>';
+
+    var wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheets><sheet name="课程表" sheetId="1" r:id="rId1"/></sheets></workbook>';
+
+    var wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+      '</Relationships>';
+
+    var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+      '</Relationships>';
+
+    var ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+      '</Types>';
+
+    return zipStore([
+      { name: '[Content_Types].xml', data: enc.encode(ct) },
+      { name: '_rels/.rels', data: enc.encode(rels) },
+      { name: 'xl/workbook.xml', data: enc.encode(wb) },
+      { name: 'xl/_rels/workbook.xml.rels', data: enc.encode(wbRels) },
+      { name: 'xl/styles.xml', data: enc.encode(styles) },
+      { name: 'xl/worksheets/sheet1.xml', data: enc.encode(sheet) }
+    ]);
+  }
+
+  /* ---------------- docx ---------------- */
+  function buildDocx(cfg) {
+    var rows = gridOf(cfg);
+    var enc = new TextEncoder();
+    var body = '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="36"/></w:rPr>' +
+      '<w:t>' + xmlEsc(cfg.title) + '</w:t></w:r></w:p>' +
+      '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:color w:val="888888"/><w:sz w:val="20"/></w:rPr>' +
+      '<w:t>' + xmlEsc(cfg.footer || '') + '</w:t></w:r></w:p>';
+
+    var tbl = '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>' +
+      '<w:tblBorders><w:top w:val="single" w:sz="6" w:color="BBBBBB"/>' +
+      '<w:left w:val="single" w:sz="6" w:color="BBBBBB"/>' +
+      '<w:bottom w:val="single" w:sz="6" w:color="BBBBBB"/>' +
+      '<w:right w:val="single" w:sz="6" w:color="BBBBBB"/>' +
+      '<w:insideH w:val="single" w:sz="6" w:color="BBBBBB"/>' +
+      '<w:insideV w:val="single" w:sz="6" w:color="BBBBBB"/></w:tblBorders></w:tblPr>';
+    rows.forEach(function (r, ri) {
+      tbl += '<w:tr>';
+      r.forEach(function (cell) {
+        tbl += '<w:tc><w:tcPr><w:tcW w:w="1000" w:type="dxa"/></w:tcPr>' +
+          '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r>' +
+          (ri === 0 ? '<w:rPr><w:b/></w:rPr>' : '') +
+          '<w:t>' + xmlEsc(cell) + '</w:t></w:r></w:p></w:tc>';
+      });
+      tbl += '</w:tr>';
+    });
+    tbl += '</w:tbl>';
+
+    var doc = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+      '<w:body>' + body + tbl +
+      '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr>' +
+      '</w:body></w:document>';
+
+    var ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+      '</Types>';
+    var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+      '</Relationships>';
+
+    return zipStore([
+      { name: '[Content_Types].xml', data: enc.encode(ct) },
+      { name: '_rels/.rels', data: enc.encode(rels) },
+      { name: 'word/document.xml', data: enc.encode(doc) }
+    ]);
+  }
+
   global.Poster = {
-    W: W, H: H, THEMES: THEMES, draw: drawPoster,
+    W: W, H: H, THEMES: THEMES, draw: drawPoster, drawTable: drawTable,
+    buildXlsx: buildXlsx, buildDocx: buildDocx, zipStore: zipStore,
     jpegToPdf: jpegToPdf, dataUrlToBytes: dataUrlToBytes,
     buildDoc: buildDoc, buildHtml: buildHtml, buildCsv: buildCsv, gridOf: gridOf
   };

@@ -55,7 +55,7 @@
         seed: '#7a8fd8', dark: false, haptic: true,
         school: '青禾中学', klass: '八年级 (2) 班', nickname: '李同学', avatar: '李',
         weekNo: 16, baseMonday: '2026-12-14',
-        posterTheme: 'sakura', posterTitle: '课 程 表', posterDecor: true,
+        posterTheme: 'sakura', posterTitle: '课 程 表', posterDecor: true, posterStyle: 'poster',
         guided: false
       },
       lessons: lessons,
@@ -72,6 +72,7 @@
 
   var data = load();
   var S = data.settings;
+  if (!S.posterStyle) S.posterStyle = 'poster';
   var state = { view: 'today', day: 1, weekOffset: 0 };
 
   function load() {
@@ -257,10 +258,14 @@
       s += '<button class="' + (S.posterTheme === k ? 'on' : '') + '" data-act="ptheme" data-v="' + k + '">' + Poster.THEMES[k].name + '</button>';
     });
     s += '</div>';
+    s += '<div class="chiprow" style="margin-top:6px">' +
+      '<button class="' + (S.posterStyle === 'poster' ? 'on' : '') + '" data-act="pstyle" data-v="poster">卡通海报风</button>' +
+      '<button class="' + (S.posterStyle === 'table' ? 'on' : '') + '" data-act="pstyle" data-v="table">简洁表格风</button></div>';
     s += '<div class="section-title">导出格式</div>';
-    s += '<div class="btnrow"><button class="btn filled" data-act="exp-png">PNG 海报</button><button class="btn tonal" data-act="exp-pdf">PDF 文档</button></div>';
-    s += '<div class="btnrow"><button class="btn tonal" data-act="exp-doc">Word 表格</button><button class="btn tonal" data-act="exp-csv">Excel 表格</button></div>';
-    s += '<div class="btnrow"><button class="btn outlined" data-act="exp-html">网页 HTML</button><button class="btn outlined" data-act="exp-print">系统打印</button></div>';
+    s += '<div class="btnrow"><button class="btn filled" data-act="exp-png">PNG 图片</button><button class="btn tonal" data-act="exp-pdf">PDF 文档</button></div>';
+    s += '<div class="btnrow"><button class="btn tonal" data-act="exp-xlsx">Excel 表格 .xlsx</button><button class="btn tonal" data-act="exp-docx">Word 文档 .docx</button></div>';
+    s += '<div class="btnrow"><button class="btn outlined" data-act="exp-html">网页 HTML</button><button class="btn outlined" data-act="exp-csv">CSV 文本</button></div>';
+    s += '<div class="btnrow"><button class="btn outlined" data-act="exp-doc">Word .doc（旧版）</button><button class="btn outlined" data-act="exp-print">系统打印</button></div>';
     s += '<div class="section-title">数据</div>';
     s += '<div class="btnrow"><button class="btn outlined" data-act="backup">导出备份</button><button class="btn outlined" data-act="restore">导入备份</button></div>';
     s += '<p class="hint">导出的文件保存在手机「下载」目录；也可以用老师要求的 Word / Excel 交作业。</p>';
@@ -364,10 +369,15 @@
     lastView = state.view;
   }
 
+  function drawCanvas(cv) {
+    if (S.posterStyle === 'table') Poster.drawTable(cv, posterCfg());
+    else Poster.draw(cv, posterCfg());
+    return cv;
+  }
   function drawPreview() {
     var cv = document.getElementById('posterCv');
     if (!cv) return;
-    Poster.draw(cv, posterCfg());
+    drawCanvas(cv);
   }
 
   /* ---------------- 导出保存 ---------------- */
@@ -396,9 +406,7 @@
   function saveText(name, mime, text) { saveFile(name, mime, bytesOfText(text)); }
 
   function makeCanvas() {
-    var cv = document.createElement('canvas');
-    Poster.draw(cv, posterCfg());
-    return cv;
+    return drawCanvas(document.createElement('canvas'));
   }
 
   /* ---------------- 弹层内容 ---------------- */
@@ -697,6 +705,7 @@
       case 'setdark': S.dark = v === '1'; save(); applyTheme(); openTheme(); render(true); break;
 
       case 'ptheme': S.posterTheme = v; save(); render(); break;
+      case 'pstyle': S.posterStyle = v; save(); render(); break;
       case 'ptheme-edit': S.posterTheme = v; save(); openPosterEdit(); break;
       case 'poster-edit': openPosterEdit(); break;
       case 'toggle-decor': S.posterDecor = !S.posterDecor; save(); openPosterEdit(); break;
@@ -716,6 +725,14 @@
         saveFile('课程表-' + weekNo() + '周.pdf', 'application/pdf', Poster.jpegToPdf(jpg, 842, 595));
         break;
       }
+      case 'exp-xlsx':
+        saveFile('课程表-' + weekNo() + '周.xlsx',
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', Poster.buildXlsx(posterCfg()));
+        break;
+      case 'exp-docx':
+        saveFile('课程表-' + weekNo() + '周.docx',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document', Poster.buildDocx(posterCfg()));
+        break;
       case 'exp-doc':
         saveText('课程表-' + weekNo() + '周.doc', 'application/msword', Poster.buildDoc(posterCfg(), Poster.THEMES[S.posterTheme]));
         break;
