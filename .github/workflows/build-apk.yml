@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -26,12 +29,30 @@ jobs:
       - name: 编译 APK
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 
-      - name: 产物列表
-        run: ls -lh app/build/outputs/apk/debug/
+      - name: 整理产物
+        run: |
+          mkdir -p dist
+          ls -lh app/build/outputs/apk/debug/
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/qinghe-timetable-1.0.${{ github.run_number }}.apk"
 
-      - name: 上传 APK
+      - name: 上传构建产物
         uses: actions/upload-artifact@v4
         with:
           name: timetable-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: dist/*.apk
           if-no-files-found: error
+
+      - name: 自动发布 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: 课程表 v1.0.${{ github.run_number }}
+          body: |
+            自动构建产物（commit ${{ github.sha }}）。
+            下载下面的 APK 直接安装，首次安装需允许「未知来源」。
+            数据保存在手机本地，完全离线可用。
+          files: dist/*.apk
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
