@@ -55,10 +55,15 @@
         seed: '#7a8fd8', dark: false, haptic: true,
         school: '青禾中学', klass: '八年级 (2) 班', nickname: '李同学', avatar: '李',
         weekNo: 16, baseMonday: '2026-12-14',
-        posterTheme: 'sakura', posterTitle: '课 程 表', posterDecor: true, posterStyle: 'poster',
+        posterTheme: 'sakura', posterTitle: '课 程 表', posterDecor: true, posterStyle: 'sakura',
         guided: false
       },
       lessons: lessons,
+      profiles: [{ name: '八年级 (2) 班', lessons: lessons }],
+      activeProfile: 0,
+      grades: [],
+      periods: null,
+      subColors: {},
       exams: [{ name: '物理单元测', date: addDays(3) }, { name: '期末考试', date: addDays(38) }],
       todos: [{ text: '数学错题整理 P48', done: false }, { text: '英语 Unit 6 单词默写', done: true }]
     };
@@ -72,7 +77,14 @@
 
   var data = load();
   var S = data.settings;
-  if (!S.posterStyle) S.posterStyle = 'poster';
+  if (!data.profiles) data.profiles = [{ name: S.klass, lessons: data.lessons }];
+  if (!data.grades) data.grades = [];
+  if (!S.subColors) S.subColors = {};
+  if (!S.periods) S.periods = JSON.parse(JSON.stringify(PERIODS));
+  else PERIODS = S.periods;
+  data.lessons = data.profiles[data.activeProfile || 0].lessons;
+  if (!S.posterStyle || S.posterStyle === 'poster') S.posterStyle = 'sakura';
+  if (!S.customStyle) S.customStyle = { layout: 'card', bg: '#fdf6f7', card: '#ffffff', head: '#a8d8e8', text: '#a8595a' };
   var state = { view: 'today', day: 1, weekOffset: 0 };
 
   function load() {
@@ -110,7 +122,10 @@
   function periodNow() { var m = nowMin(); for (var i = 0; i < PERIODS.length; i++) if (m >= hm(PERIODS[i].start) && m < hm(PERIODS[i].end)) return i; return -1; }
   function nextPeriod() { var m = nowMin(); for (var i = 0; i < PERIODS.length; i++) if (m < hm(PERIODS[i].end)) return i; return -1; }
   function isReal(d) { return state.weekOffset === todayOffset() && todayDay() === d; }
-  function subC(k) { return (SUBJECTS[k] || SUBJECTS.study).c; }
+  function subC(k) {
+    if (S.subColors && S.subColors[k]) return S.subColors[k];
+    return (SUBJECTS[k] || SUBJECTS.study).c;
+  }
   function subN(k) { return (SUBJECTS[k] || SUBJECTS.study).name; }
   function subS(k) { return (SUBJECTS[k] || SUBJECTS.study).short; }
   function weekType() { return weekNo() % 2 ? 'odd' : 'even'; }
@@ -163,6 +178,10 @@
     }
     s += '</div>';
 
+    if (state.moving) {
+      s += '<div class="next" style="background:var(--md-secondary-container)"><span class="dot" style="background:var(--md-primary);animation:none"></span>' +
+        '<p>搬运中 · 点一个格子放下，<b data-act="move-cancel">取消</b></p></div>';
+    }
     if (real && nextIdx >= 0) {
       var np = PERIODS[nextIdx], nl = data.lessons[day + '-' + np.id];
       var doing = nextIdx === nowIdx;
@@ -241,11 +260,13 @@
     return g;
   }
 
+  function curStyle() { return Poster.STYLES[S.posterStyle] || Poster.STYLES.sakura; }
   function posterCfg() {
+    var st = curStyle();
     return {
       title: S.posterTitle || '课 程 表',
       footer: S.school + ' · ' + S.klass + ' · 第 ' + weekNo() + ' 周',
-      theme: S.posterTheme, decor: S.posterDecor, week: weekNo(), grid: buildGrid()
+      theme: st.palette || 'sakura', decor: st.decor !== false, week: weekNo(), grid: buildGrid()
     };
   }
 
@@ -254,17 +275,18 @@
       '<button class="iconbtn" data-act="poster-edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M14.5 4.5l5 5L9 20H4v-5L14.5 4.5z"/></svg></button></header>';
     s += '<div class="preview-wrap"><canvas id="posterCv"></canvas></div>';
     s += '<div class="chiprow" style="margin-top:12px">';
-    Object.keys(Poster.THEMES).forEach(function (k) {
-      s += '<button class="' + (S.posterTheme === k ? 'on' : '') + '" data-act="ptheme" data-v="' + k + '">' + Poster.THEMES[k].name + '</button>';
+    Object.keys(Poster.STYLES).forEach(function (k) {
+      s += '<button class="' + (S.posterStyle === k ? 'on' : '') + '" data-act="pstyle" data-v="' + k + '">' + Poster.STYLES[k].name + '</button>';
     });
     s += '</div>';
-    s += '<div class="chiprow" style="margin-top:6px">' +
-      '<button class="' + (S.posterStyle === 'poster' ? 'on' : '') + '" data-act="pstyle" data-v="poster">卡通海报风</button>' +
-      '<button class="' + (S.posterStyle === 'table' ? 'on' : '') + '" data-act="pstyle" data-v="table">简洁表格风</button></div>';
+    if (S.posterStyle === 'custom') {
+      s += '<div class="btnrow" style="margin-top:6px"><button class="btn tonal" data-act="custom-edit">编辑自定义配色</button></div>';
+    }
     s += '<div class="section-title">导出格式</div>';
     s += '<div class="btnrow"><button class="btn filled" data-act="exp-png">PNG 图片</button><button class="btn tonal" data-act="exp-pdf">PDF 文档</button></div>';
     s += '<div class="btnrow"><button class="btn tonal" data-act="exp-xlsx">Excel 表格 .xlsx</button><button class="btn tonal" data-act="exp-docx">Word 文档 .docx</button></div>';
     s += '<div class="btnrow"><button class="btn outlined" data-act="exp-html">网页 HTML</button><button class="btn outlined" data-act="exp-csv">CSV 文本</button></div>';
+    s += '<div class="btnrow"><button class="btn tonal" data-act="exp-share">分享卡 · 带二维码</button></div>';
     s += '<div class="btnrow"><button class="btn outlined" data-act="exp-doc">Word .doc（旧版）</button><button class="btn outlined" data-act="exp-print">系统打印</button></div>';
     s += '<div class="section-title">数据</div>';
     s += '<div class="btnrow"><button class="btn outlined" data-act="backup">导出备份</button><button class="btn outlined" data-act="restore">导入备份</button></div>';
@@ -284,7 +306,11 @@
     { k: 'theme', t: '莫奈取色', d: '换个配色整个 App 都变', i: 'drop' },
     { k: 'dark', t: '深色模式', d: '夜里看不刺眼', i: 'moon' },
     { k: 'guide', t: '新手引导', d: '再看一次用法', i: 'help' },
-    { k: 'about', t: '关于与更新', d: '版本和更新日志', i: 'info' }
+    { k: 'about', t: '关于与更新', d: '版本和更新日志', i: 'info' },
+    { k: 'periods', t: '节次设置', d: '加晚自习、改上课时间', i: 'timer' },
+    { k: 'subcolors', t: '科目颜色', d: '每科配一个颜色', i: 'drop' },
+    { k: 'grades', t: '成绩记录', d: '记分数、算平均', i: 'chart' },
+    { k: 'profiles', t: '班级切换', d: '多张课表分开存', i: 'box' }
   ];
 
   var ICONS = {
@@ -364,14 +390,21 @@
       fab.innerHTML = '<button class="fab" data-act="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>加课</button>';
     } else fab.innerHTML = '';
 
+    if (window.AndroidBridge && window.AndroidBridge.updateWidget) {
+      try { window.AndroidBridge.updateWidget(widgetPayload()); } catch (e) {}
+    }
     if (state.view === 'export') requestAnimationFrame(drawPreview);
     if (!keepScroll && lastView !== state.view) window.scrollTo(0, 0);
     lastView = state.view;
   }
 
   function drawCanvas(cv) {
-    if (S.posterStyle === 'table') Poster.drawTable(cv, posterCfg());
-    else Poster.draw(cv, posterCfg());
+    var cfg = posterCfg(), st = curStyle();
+    if (S.posterStyle === 'custom') Poster.drawCustom(cv, cfg, S.customStyle);
+    else if (st.layout === 'table') Poster.drawTable(cv, cfg);
+    else if (st.layout === 'minimal') Poster.drawMinimal(cv, cfg);
+    else if (st.layout === 'elegant') Poster.drawElegant(cv, cfg);
+    else Poster.draw(cv, cfg);
     return cv;
   }
   function drawPreview() {
@@ -422,6 +455,7 @@
       '<div><dt>内容</dt><dd>' + esc(l.note || '—') + '</dd></div>' +
       '<div><dt>周次</dt><dd>' + (l.week === 'odd' ? '仅单周' : l.week === 'even' ? '仅双周' : '每周') + '</dd></div></dl>' +
       '<div class="btnrow"><button class="btn filled" data-act="edit" data-key="' + key + '">编辑这节课</button></div>' +
+      '<div class="btnrow"><button class="btn tonal" data-act="move-start" data-key="' + key + '">搬到别的格子</button></div>' +
       '<div class="btnrow"><button class="btn danger" data-act="del" data-key="' + key + '">清空</button><button class="btn tonal" data-act="close">关闭</button></div>');
   }
 
@@ -483,6 +517,153 @@
       var cv = document.getElementById('editCv');
       if (cv) Poster.draw(cv, posterCfg());
     });
+  }
+
+
+
+  /* ---- 节次设置 ---- */
+  function openPeriods() {
+    var rows = S.periods.map(function (p, i) {
+      return '<div class="line" style="align-items:flex-end;margin-bottom:10px">' +
+        '<div style="flex:0 0 76px"><span class="flabel">名称</span><input data-per="label" data-i="' + i + '" value="' + esc(p.label) + '"></div>' +
+        '<div><span class="flabel">开始</span><input type="time" data-per="start" data-i="' + i + '" value="' + p.start + '"></div>' +
+        '<div><span class="flabel">结束</span><input type="time" data-per="end" data-i="' + i + '" value="' + p.end + '"></div>' +
+        '<button class="btn text" data-act="per-del" data-v="' + i + '" style="flex:0 0 44px;color:var(--md-error)">删</button></div>';
+    }).join('');
+    openSheet('<h2>节次设置</h2><p class="sub">可以加晚自习、改每节课的时间。</p>' + rows +
+      '<div class="btnrow"><button class="btn tonal block" data-act="per-add">＋ 添加一节</button></div>' +
+      '<div class="btnrow"><button class="btn filled" data-act="per-save">保存</button><button class="btn tonal" data-act="close">取消</button></div>');
+  }
+
+  /* ---- 科目颜色 ---- */
+  function openSubColors() {
+    var s = '<h2>科目颜色</h2><p class="sub">改了之后课表卡片、统计条全都跟着变。</p><div style="margin-top:12px">';
+    Object.keys(SUBJECTS).forEach(function (k) {
+      s += '<div style="display:flex;align-items:center;gap:12px;padding:8px 0">' +
+        '<span style="flex:1;font-size:14px">' + SUBJECTS[k].name + '</span>' +
+        '<input type="color" data-sub="' + k + '" value="' + subC(k) + '" style="width:56px;height:40px;padding:2px;flex:0 0 56px"></div>';
+    });
+    s += '</div><div class="btnrow"><button class="btn filled" data-act="sub-save">保存</button><button class="btn tonal" data-act="sub-reset">恢复默认</button></div>';
+    openSheet(s);
+  }
+
+  /* ---- 成绩记录 ---- */
+  function openGrades() {
+    var g = data.grades.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    var avg = g.length ? (g.reduce(function (s, x) { return s + (x.score / (x.full || 100)) * 100; }, 0) / g.length).toFixed(1) : '—';
+    var s = '<h2>成绩记录</h2><p class="sub">整理了 ' + g.length + ' 次，折算平均 ' + avg + ' 分</p>';
+    s += '<div class="form" style="margin-top:12px"><div class="line">' +
+      '<select id="gr-sub">' + Object.keys(SUBJECTS).map(function (k) { return '<option value="' + k + '">' + SUBJECTS[k].name + '</option>'; }).join('') + '</select>' +
+      '<input id="gr-name" placeholder="考试名称"></div>' +
+      '<div class="line"><input id="gr-score" type="number" placeholder="得分"><input id="gr-full" type="number" placeholder="满分" value="100">' +
+      '<input id="gr-date" type="date" style="max-width:150px"></div>' +
+      '<button class="btn filled block" data-act="grade-add">记一笔</button></div>';
+    if (!g.length) s += '<p class="hint" style="margin-top:16px">还没有成绩记录。</p>';
+    g.forEach(function (x, i) {
+      var pct = Math.round(x.score / (x.full || 100) * 100);
+      s += '<div style="margin-top:14px"><div style="display:flex;justify-content:space-between;font-size:13px">' +
+        '<b>' + esc(subN(x.subject)) + ' · ' + esc(x.name || '测验') + '</b>' +
+        '<span style="color:var(--md-on-surface-variant)">' + x.score + '/' + (x.full || 100) + ' · ' + x.date + '</span></div>' +
+        '<div class="bar"><i style="width:' + pct + '%;background:' + subC(x.subject) + '"></i></div></div>';
+    });
+    s += '<div class="btnrow"><button class="btn text" data-act="close">关闭</button></div>';
+    openSheet(s);
+  }
+
+  /* ---- 班级切换 ---- */
+  function openProfiles() {
+    var s = '<h2>班级切换</h2><p class="sub">每个班级一张独立的课表，互不影响。</p>';
+    data.profiles.forEach(function (p, i) {
+      var cnt = Object.keys(p.lessons || {}).length;
+      s += '<button class="tile" data-act="profile-switch" data-v="' + i + '">' +
+        '<div class="ico">' + (i === (data.activeProfile || 0) ? '✓' : '') + '</div>' +
+        '<div class="txt"><b>' + esc(p.name) + '</b><span>' + cnt + ' 节课</span></div>' +
+        (i === (data.activeProfile || 0) ? '<span class="chip">当前</span>' : '') + '</button>';
+    });
+    s += '<div class="form" style="margin-top:12px"><input id="pf-name" placeholder="新班级名称，如 九年级 (1) 班">' +
+      '<button class="btn tonal block" data-act="profile-add">新建空课表</button></div>' +
+      '<div class="btnrow"><button class="btn text" data-act="close">关闭</button></div>';
+    openSheet(s);
+  }
+
+  /* ---- 搬移调课 ---- */
+  function doMove(from, to) {
+    if (!from || !to || from === to) return;
+    var a = data.lessons[from], b = data.lessons[to];
+    if (!a) return;
+    data.lessons[to] = a;
+    if (b) data.lessons[from] = b; else delete data.lessons[from];
+    save();
+  }
+
+
+  function widgetPayload() {
+    var day = state.day, real = isReal(day);
+    var nowIdx = real ? periodNow() : -1;
+    var nextIdx = real ? nextPeriod() : -1;
+    var head = DAYN[day] + ' · 第 ' + weekNo() + ' 周';
+    var body = '今天没有课';
+    if (nextIdx >= 0) {
+      var l = data.lessons[day + '-' + PERIODS[nextIdx].id];
+      var p = PERIODS[nextIdx];
+      body = l ? ((nowIdx === nextIdx ? '正在上 ' : '下一节 ') + subN(l.subject) + ' ' + p.start)
+               : ('下一节 ' + p.label + ' ' + p.start);
+    } else if (PERIODS.length && nowMin() > hm(PERIODS[PERIODS.length - 1].end)) {
+      body = '今天的课结束了';
+    }
+    try { return JSON.stringify({ title: head, body: body }); } catch (e) { return ''; }
+  }
+
+  function shareRows() {
+    var out = [];
+    for (var i = 0; i < PERIODS.length; i++) {
+      var l = data.lessons[state.day + '-' + PERIODS[i].id];
+      if (l && !weekFiltered(l)) out.push({ slot: PERIODS[i].label, name: subN(l.subject), time: PERIODS[i].start });
+    }
+    return out.slice(0, 9);
+  }
+  function shareText() {
+    var arr = [];
+    for (var i = 1; i < PERIODS.length; i++) {
+      var l = data.lessons[state.day + '-' + PERIODS[i].id];
+      if (l && !weekFiltered(l)) arr.push(subS(l.subject));
+    }
+    return (S.klass + DAYN[state.day] + '：' + arr.join('/')).slice(0, 40);
+  }
+  function makeShareCard() {
+    var cfg = posterCfg();
+    cfg.shareDay = state.day;
+    cfg.shareRows = shareRows();
+    var qr = null;
+    try { qr = QR.build(shareText()); } catch (e) {}
+    var cv = document.createElement('canvas');
+    Poster.drawShareCard(cv, cfg, qr);
+    return cv;
+  }
+
+  function openCustomStyle() {
+    var cs = S.customStyle;
+    var layouts = [['card', '手绘卡片'], ['table', '表格'], ['minimal', '极简'], ['elegant', '高级']];
+    openSheet('<h2>自定义风格</h2><p class="sub">选版式，再挑颜色，组合出自己的课表。</p>' +
+      '<div class="section-title">版式</div><div class="chiprow">' +
+      layouts.map(function (l) {
+        return '<button class="' + (cs.layout === l[0] ? 'on' : '') + '" data-act="cs-layout" data-v="' + l[0] + '">' + l[1] + '</button>';
+      }).join('') + '</div>' +
+      '<div class="section-title">颜色</div><div class="form">' +
+      '<div class="line"><div><span class="flabel">背景</span><input type="color" id="cs-bg" value="' + cs.bg + '"></div>' +
+      '<div><span class="flabel">卡片</span><input type="color" id="cs-card" value="' + cs.card + '"></div></div>' +
+      '<div class="line"><div><span class="flabel">主题色</span><input type="color" id="cs-head" value="' + cs.head + '"></div>' +
+      '<div><span class="flabel">文字</span><input type="color" id="cs-text" value="' + cs.text + '"></div></div></div>' +
+      '<div class="btnrow"><button class="btn filled" data-act="cs-save">应用</button><button class="btn tonal" data-act="close">取消</button></div>');
+  }
+
+  function openStylePicker() {
+    var s = '<h2>课表风格</h2><p class="sub">同一张课表，换个版式换种气质。</p><div class="chiprow" style="flex-wrap:wrap;overflow:visible;margin-top:12px">';
+    Object.keys(Poster.STYLES).forEach(function (k) {
+      s += '<button class="' + (S.posterStyle === k ? 'on' : '') + '" data-act="pstyle" data-v="' + k + '">' + Poster.STYLES[k].name + '</button>';
+    });
+    s += '</div><div class="btnrow"><button class="btn text" data-act="close">完成</button></div>';
+    openSheet(s);
   }
 
   function openSearch() {
@@ -668,10 +849,77 @@
       case 'pick': state.day = +t.getAttribute('data-day'); render(); break;
       case 'wprev': state.weekOffset -= 1; render(); break;
       case 'wnext': state.weekOffset += 1; render(); break;
-      case 'open': openDetail(key); break;
-      case 'edit': openEdit(key); break;
+      case 'open':
+        if (state.moving) { doMove(state.moving, key); state.moving = null; render(); toast('已搬好'); break; }
+        openDetail(key); break;
+      case 'edit':
+        if (state.moving) { doMove(state.moving, key); state.moving = null; render(); toast('已搬好'); break; }
+        openEdit(key); break;
       case 'new': openEdit(state.day + '-p1'); break;
       case 'close': closeSheet(); break;
+      case 'move-start': state.moving = key; closeSheet(); render(); toast('点一个格子放下'); break;
+      case 'move-cancel': state.moving = null; render(); break;
+      case 'per-add':
+        S.periods.push({ id: 'p' + Date.now(), label: String(S.periods.length), full: '第 ' + S.periods.length + ' 节', start: '19:00', end: '19:45' });
+        save(); openPeriods(); break;
+      case 'per-del': {
+        var i = +v;
+        if (S.periods.length <= 1) { toast('至少保留一节'); break; }
+        var pid = S.periods[i].id;
+        Object.keys(data.lessons).forEach(function (kk) { if (kk.split('-')[1] === pid) delete data.lessons[kk]; });
+        S.periods.splice(i, 1);
+        save(); openPeriods(); break;
+      }
+      case 'per-save': {
+        var inputs = document.querySelectorAll('[data-per]');
+        Array.prototype.forEach.call(inputs, function (inp) {
+          var idx = +inp.getAttribute('data-i'), f = inp.getAttribute('data-per');
+          if (S.periods[idx]) S.periods[idx][f] = inp.value;
+        });
+        S.periods.forEach(function (p) { p.full = /^[0-9]+$/.test(p.label) ? '第 ' + p.label + ' 节' : p.label; });
+        PERIODS = S.periods;
+        save(); closeSheet(); render(); toast('节次已更新');
+        break;
+      }
+      case 'sub-save': {
+        var sc = {};
+        Array.prototype.forEach.call(document.querySelectorAll('[data-sub]'), function (inp) {
+          sc[inp.getAttribute('data-sub')] = inp.value;
+        });
+        S.subColors = sc; save(); closeSheet(); render(); toast('颜色已更新');
+        break;
+      }
+      case 'sub-reset': S.subColors = {}; save(); openSubColors(); render(true); break;
+      case 'grade-add': {
+        var gs = document.getElementById('gr-score').value;
+        if (!gs) { toast('填一下分数'); break; }
+        data.grades.push({
+          subject: document.getElementById('gr-sub').value,
+          name: document.getElementById('gr-name').value.trim() || '测验',
+          score: +gs,
+          full: +document.getElementById('gr-full').value || 100,
+          date: document.getElementById('gr-date').value || addDays(0)
+        });
+        save(); openGrades(); render(true); break;
+      }
+      case 'profile-switch': {
+        var pi = +v;
+        data.activeProfile = pi;
+        data.lessons = data.profiles[pi].lessons;
+        S.klass = data.profiles[pi].name;
+        save(); closeSheet(); render(); toast('已切到 ' + data.profiles[pi].name);
+        break;
+      }
+      case 'profile-add': {
+        var nm = document.getElementById('pf-name').value.trim();
+        if (!nm) { toast('起个名字'); break; }
+        data.profiles.push({ name: nm, lessons: {} });
+        data.activeProfile = data.profiles.length - 1;
+        data.lessons = data.profiles[data.activeProfile].lessons;
+        S.klass = nm;
+        save(); closeSheet(); render(); toast('已新建 ' + nm);
+        break;
+      }
       case 'del':
         if (confirm('清空这节课？')) { delete data.lessons[key]; save(); closeSheet(); render(); }
         break;
@@ -706,6 +954,20 @@
 
       case 'ptheme': S.posterTheme = v; save(); render(); break;
       case 'pstyle': S.posterStyle = v; save(); render(); break;
+      case 'custom-edit': openCustomStyle(); break;
+      case 'cs-layout': S.customStyle.layout = v; save(); openCustomStyle(); break;
+      case 'cs-save':
+        S.customStyle = {
+          layout: S.customStyle.layout,
+          bg: document.getElementById('cs-bg').value,
+          card: document.getElementById('cs-card').value,
+          head: document.getElementById('cs-head').value,
+          text: document.getElementById('cs-text').value
+        };
+        S.posterStyle = 'custom';
+        save(); closeSheet(); render(); toast('自定义风格已应用');
+        break;
+      case 'style-pick': openStylePicker(); break;
       case 'ptheme-edit': S.posterTheme = v; save(); openPosterEdit(); break;
       case 'poster-edit': openPosterEdit(); break;
       case 'toggle-decor': S.posterDecor = !S.posterDecor; save(); openPosterEdit(); break;
@@ -723,6 +985,11 @@
         var c2 = makeCanvas();
         var jpg = Poster.dataUrlToBytes(c2.toDataURL('image/jpeg', 0.92));
         saveFile('课程表-' + weekNo() + '周.pdf', 'application/pdf', Poster.jpegToPdf(jpg, 842, 595));
+        break;
+      }
+      case 'exp-share': {
+        var sc = makeShareCard();
+        saveFile('课程表分享卡.png', 'image/png', Poster.dataUrlToBytes(sc.toDataURL('image/png')));
         break;
       }
       case 'exp-xlsx':
@@ -815,7 +1082,7 @@
 
       case 'tool': {
         var map = { search: openSearch, stats: openStats, pomodoro: openPomodoro, todos: openTodos, exams: openExams,
-          weektype: openWeekType,
+          weektype: openWeekType, periods: openPeriods, subcolors: openSubColors, grades: openGrades, profiles: openProfiles,
           copytext: openCopyText, backup: openBackup, theme: openTheme,
           dark: function () { S.dark = !S.dark; save(); applyTheme(); render(true); },
           guide: function () { openGuide(0); }, about: openAbout, profile: openProfile };

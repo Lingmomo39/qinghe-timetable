@@ -123,6 +123,17 @@ public class MainActivity extends Activity {
         public String platform() {
             return "android";
         }
+
+        /** 网页 → 桌面小部件：把今天的课程推给 widget */
+        @JavascriptInterface
+        public void updateWidget(String payload) {
+            try {
+                getSharedPreferences(TimetableWidget.PREFS, MODE_PRIVATE)
+                        .edit().putString("payload", payload).apply();
+                TimetableWidget.updateAll(MainActivity.this);
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     private void styleSystemBars() {

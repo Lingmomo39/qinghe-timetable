@@ -28,7 +28,41 @@
       text: '#5c4a80', line: '#d6c9ea', rowAlt: '#faf8ff',
       heads: ['#c9bcea', '#f0cfa0', '#b6d3ea', '#e7bcd4', '#c9bcea'],
       ink: '#5c4a80'
+    },
+    night: {
+      name: '深夜高级', bg: '#111419', card: '#181c24', cloud: '#c9a86a', title: '#f2ead9',
+      text: '#e9e3d6', line: '#2b313d', rowAlt: '#1d222b', heading: '#c9a86a',
+      heads: ['#2a303c'], ink: '#f2ead9', accent: '#c9a86a'
+    },
+    mono: {
+      name: '极简留白', bg: '#ffffff', card: '#ffffff', cloud: '#111418', title: '#111418',
+      text: '#111418', line: '#e8e8e8', rowAlt: '#fbfbfb', heading: '#111418',
+      heads: ['#f1f2f4'], ink: '#111418', accent: '#111418'
+    },
+    ink: {
+      name: '国风宣纸', bg: '#f4efe4', card: '#fffdf7', cloud: '#b08d6a', title: '#2b2b2b',
+      text: '#3c3a36', line: '#ded3bf', rowAlt: '#faf6ec', heading: '#8b3a2f',
+      heads: ['#c9b79c', '#d8c9ad', '#bfae94', '#cdbda2', '#c9b79c'],
+      ink: '#4a4139', accent: '#8b3a2f'
+    },
+    ocean: {
+      name: '科技蓝', bg: '#0b1626', card: '#101d30', cloud: '#4fb8e8', title: '#bfe9ff',
+      text: '#dbeaf8', line: '#1d3350', rowAlt: '#132339', heading: '#4fb8e8',
+      heads: ['#16304d'], ink: '#bfe9ff', accent: '#4fb8e8'
     }
+  };
+
+  /* 风格模板：版式 + 配色 + 装饰 */
+  var STYLES = {
+    sakura:  { name: '樱花手绘', layout: 'card', palette: 'sakura', decor: true },
+    cream:   { name: '奶油暖调', layout: 'card', palette: 'cream', decor: true },
+    ink:     { name: '国风宣纸', layout: 'card', palette: 'ink', decor: true },
+    table:   { name: '简洁表格', layout: 'table', palette: 'sakura' },
+    mint:    { name: '薄荷清爽', layout: 'table', palette: 'mint' },
+    minimal: { name: '极简留白', layout: 'minimal', palette: 'mono' },
+    elegant: { name: '高级深色', layout: 'elegant', palette: 'night' },
+    ocean:   { name: '科技蓝', layout: 'elegant', palette: 'ocean' },
+    custom:  { name: '自定义', layout: 'custom' }
   };
 
   function rr(ctx, x, y, w, h, r) {
@@ -232,8 +266,8 @@
     ctx.restore();
   }
 
-  function drawPoster(cv, cfg) {
-    var th = THEMES[cfg.theme] || THEMES.sakura;
+  function drawPoster(cv, cfg, palette) {
+    var th = palette || THEMES[cfg.theme] || THEMES.sakura;
     cv.width = W; cv.height = H;
     var ctx = cv.getContext('2d');
     ctx.clearRect(0, 0, W, H);
@@ -444,8 +478,8 @@
 
 
   /* ---------------- 表格风课表 ---------------- */
-  function drawTable(cv, cfg) {
-    var th = THEMES[cfg.theme] || THEMES.sakura;
+  function drawTable(cv, cfg, palette) {
+    var th = palette || THEMES[cfg.theme] || THEMES.sakura;
     cv.width = W; cv.height = H;
     var ctx = cv.getContext('2d');
     ctx.clearRect(0, 0, W, H);
@@ -730,8 +764,272 @@
     ]);
   }
 
+
+  function mixHex(hex, target, t) {
+    var a = [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+    var b = target === 'white' ? [255, 255, 255] : [0, 0, 0];
+    return '#' + a.map(function (v, i) {
+      var n = Math.round(v + (b[i] - v) * t);
+      return (n < 16 ? '0' : '') + n.toString(16);
+    }).join('');
+  }
+
+  function gridBox(ctx, cfg, o) {
+    var days = ['星期一', '星期二', '星期三', '星期四', '星期五'];
+    var names = ['第一节', '第二节', '第三节', '第四节', '第五节', '第六节', '第七节', '第八节'];
+    var left = o.left, right = o.right, top = o.top, bottom = o.bottom;
+    var labelW = o.labelW, headH = o.headH;
+    var colW = (right - left - labelW) / 5;
+    var rowH = (bottom - top - headH) / 8;
+
+    ctx.textBaseline = 'middle';
+
+    // 表头
+    for (var d = 0; d < 5; d++) {
+      var x0 = left + labelW + d * colW;
+      if (o.headStyle === 'block') {
+        ctx.fillStyle = o.headBg;
+        ctx.fillRect(x0 + 2, top, colW - 4, headH - 2);
+      }
+      ctx.fillStyle = o.headColor;
+      ctx.font = o.headFont || '600 28px "PingFang SC",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(days[d], x0 + colW / 2, top + headH / 2);
+    }
+    ctx.fillStyle = o.headColor;
+    ctx.font = o.headFont || '600 26px "PingFang SC",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(o.labelText || '节 次', left + labelW / 2, top + headH / 2);
+
+    // 行
+    for (var r = 0; r < 8; r++) {
+      var ry = top + headH + r * rowH;
+      if (o.rowAlt && r % 2 === 1) {
+        ctx.fillStyle = o.rowAlt;
+        ctx.fillRect(left, ry, right - left, rowH);
+      }
+      ctx.fillStyle = o.cellColor;
+      ctx.font = o.labelFont || '500 26px "PingFang SC",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(names[r], left + labelW / 2, ry + rowH / 2);
+
+      for (var c = 0; c < 5; c++) {
+        var l = cfg.grid[c] && cfg.grid[c][r];
+        if (!l) continue;
+        ctx.fillStyle = o.textColor;
+        ctx.font = o.bodyFont || '500 36px "PingFang SC",sans-serif';
+        ctx.fillText(l.name, left + labelW + c * colW + colW / 2, ry + rowH / 2);
+      }
+    }
+
+    // 线
+    ctx.strokeStyle = o.lineColor;
+    ctx.lineWidth = o.lineWidth || 2;
+    if (o.hLines !== false) {
+      for (var i = 0; i <= 8; i++) {
+        var y = top + headH + i * rowH;
+        ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(right, top); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(left, bottom); ctx.lineTo(right, bottom); ctx.stroke();
+    }
+    if (o.vLines !== false) {
+      ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(left, bottom); ctx.stroke();
+      for (var j = 0; j <= 5; j++) {
+        var x = left + labelW + j * colW;
+        ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke();
+      }
+    }
+  }
+
+  /* 极简留白 */
+  function drawMinimal(cv, cfg, palette) {
+    var th = palette || THEMES.mono;
+    cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);
+
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = th.title;
+    ctx.font = '700 74px "PingFang SC","HarmonyOS Sans SC",sans-serif';
+    ctx.fillText('课程表', 110, 150);
+    ctx.fillStyle = '#949bab';
+    ctx.font = '400 26px "PingFang SC",sans-serif';
+    ctx.fillText((cfg.footer || '').replace(/ · /g, '   '), 112, 200);
+
+    ctx.textAlign = 'right';
+    ctx.font = '400 24px "PingFang SC",sans-serif';
+    ctx.fillText('第 ' + (cfg.week || 1) + ' 周', 1490, 150);
+
+    gridBox(ctx, cfg, {
+      left: 110, right: 1490, top: 270, bottom: 1030,
+      labelW: 170, headH: 84,
+      headStyle: 'text', headColor: '#111418',
+      headFont: '600 28px "PingFang SC",sans-serif',
+      cellColor: '#7c8494', labelFont: '400 26px "PingFang SC",sans-serif',
+      textColor: '#111418', bodyFont: '500 36px "PingFang SC",sans-serif',
+      lineColor: '#e8e8e8', lineWidth: 2, vLines: false
+    });
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#b7bdc9';
+    ctx.font = '400 22px "PingFang SC",sans-serif';
+    ctx.fillText('青禾课程表', 110, 1110);
+    return cv;
+  }
+
+  /* 高级深色 */
+  function drawElegant(cv, cfg, palette) {
+    var th = palette || THEMES.night;
+    cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);
+
+    // 细金线装饰
+    ctx.strokeStyle = th.accent; ctx.globalAlpha = .5; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(110, 96); ctx.lineTo(470, 96); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(1130, 96); ctx.lineTo(1490, 96); ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = th.title;
+    ctx.font = '400 66px serif, "Songti SC", "STSong", "SimSun"';
+    spaced(ctx, '课 程 表', W / 2, 96, 22);
+
+    ctx.fillStyle = th.accent;
+    ctx.font = '400 22px "PingFang SC",sans-serif';
+    ctx.fillText(cfg.footer || '', W / 2, 168);
+
+    gridBox(ctx, cfg, {
+      left: 130, right: 1470, top: 250, bottom: 1020,
+      labelW: 160, headH: 86,
+      headStyle: 'text', headColor: th.accent,
+      headFont: '500 26px "PingFang SC",sans-serif',
+      cellColor: '#7c8798', labelFont: '400 24px "PingFang SC",sans-serif',
+      textColor: th.text, bodyFont: '400 38px serif, "Songti SC", sans-serif',
+      lineColor: th.line, lineWidth: 1.6, vLines: false, rowAlt: th.rowAlt
+    });
+
+    ctx.fillStyle = '#5c6673';
+    ctx.font = '400 20px "PingFang SC",sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('QINGHE · TIMETABLE', 130, 1105);
+    return cv;
+  }
+
+  function customPalette(cs) {
+    var head = cs.head || '#a8d8e8';
+    return {
+      bg: cs.bg || '#fdf6f7',
+      card: cs.card || '#ffffff',
+      cloud: head,
+      title: cs.title || '#ffffff',
+      text: cs.text || '#454a58',
+      line: mixHex(head, 'white', .55),
+      rowAlt: mixHex(cs.bg || '#ffffff', 'white', .55),
+      heads: [head, head, head, head, head],
+      ink: cs.text || '#454a58',
+      accent: head
+    };
+  }
+
+  function drawCustom(cv, cfg, cs) {
+    var pal = customPalette(cs || {});
+    var layout = (cs && cs.layout) || 'card';
+    if (layout === 'table') return drawTable(cv, cfg, pal);
+    if (layout === 'minimal') return drawMinimal(cv, cfg, pal);
+    if (layout === 'elegant') return drawElegant(cv, cfg, pal);
+    return drawPoster(cv, cfg, pal);
+  }
+
+
+  /* ---------------- 分享卡（二维码） ---------------- */
+  function drawShareCard(cv, cfg, qr) {
+    var th = THEMES[cfg.theme] || THEMES.sakura;
+    var width = 1080, height = 1350;
+    cv.width = width; cv.height = height;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = th.bg; ctx.fillRect(0, 0, width, height);
+
+    // 顶部
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = th.text;
+    ctx.font = '700 64px "PingFang SC","HarmonyOS Sans SC",sans-serif';
+    ctx.fillText('课 程 表', 80, 150);
+    ctx.fillStyle = th.accent || th.text;
+    ctx.font = '400 28px "PingFang SC",sans-serif';
+    ctx.fillText(cfg.footer || '', 82, 200);
+
+    // 课程卡
+    var cardY = 250, cardH = 560;
+    ctx.fillStyle = th.card;
+    rr(ctx, 60, cardY, width - 120, cardH, 36);
+    ctx.fill();
+    if (cfg.decor !== false) {
+      ctx.fillStyle = th.cloud;
+      ctx.globalAlpha = .18;
+      rr(ctx, 60, cardY, width - 120, 8, 4); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    var day = cfg.shareDay || 1;
+    var rows = cfg.shareRows || [];
+    ctx.textBaseline = 'middle';
+    var rowY = cardY + 74, rowH = (cardH - 110) / Math.max(rows.length, 1);
+    rows.forEach(function (r2, i) {
+      var y = rowY + i * rowH;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = th.accent || th.text;
+      ctx.font = '600 26px "PingFang SC",sans-serif';
+      ctx.fillText(r2.slot, 110, y);
+      ctx.fillStyle = th.text;
+      ctx.font = '600 34px "PingFang SC","HarmonyOS Sans SC",sans-serif';
+      ctx.fillText(r2.name, 220, y);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#8b94a6';
+      ctx.font = '400 24px "PingFang SC",sans-serif';
+      ctx.fillText(r2.time || '', width - 110, y);
+    });
+    if (!rows.length) {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#8b94a6';
+      ctx.font = '400 28px "PingFang SC",sans-serif';
+      ctx.fillText('今天没有课', width / 2, cardY + cardH / 2);
+    }
+
+    // 二维码
+    var qsize = 300;
+    var qx = (width - qsize) / 2, qy = 880;
+    ctx.fillStyle = '#ffffff';
+    rr(ctx, qx - 26, qy - 26, qsize + 52, qsize + 52, 24);
+    ctx.fill();
+    if (qr) {
+      var cell = qsize / qr.size;
+      ctx.fillStyle = '#111418';
+      for (var r = 0; r < qr.size; r++) {
+        for (var c = 0; c < qr.size; c++) {
+          if (qr.modules[r][c]) {
+            ctx.fillRect(qx + c * cell, qy + r * cell, Math.ceil(cell), Math.ceil(cell));
+          }
+        }
+      }
+    }
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = th.text;
+    ctx.font = '500 26px "PingFang SC",sans-serif';
+    ctx.fillText('扫码查看课程表', width / 2, qy + qsize + 76);
+    ctx.fillStyle = '#9aa3b2';
+    ctx.font = '400 22px "PingFang SC",sans-serif';
+    ctx.fillText('青禾课程表 · 离线可用', width / 2, height - 60);
+    return cv;
+  }
+
   global.Poster = {
-    W: W, H: H, THEMES: THEMES, draw: drawPoster, drawTable: drawTable,
+    W: W, H: H, THEMES: THEMES, STYLES: STYLES,
+    draw: drawPoster, drawTable: drawTable, drawMinimal: drawMinimal,
+    drawElegant: drawElegant, drawCustom: drawCustom, customPalette: customPalette,
+    drawShareCard: drawShareCard,
     buildXlsx: buildXlsx, buildDocx: buildDocx, zipStore: zipStore,
     jpegToPdf: jpegToPdf, dataUrlToBytes: dataUrlToBytes,
     buildDoc: buildDoc, buildHtml: buildHtml, buildCsv: buildCsv, gridOf: gridOf
