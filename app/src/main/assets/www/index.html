@@ -53,6 +53,15 @@
     </div>
   </div>
 
+  <!-- 液态玻璃折射滤镜 -->
+  <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
+    <filter id="lgRefract" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.009 0.014" numOctaves="1" seed="11" result="noise" />
+      <feGaussianBlur in="noise" stdDeviation="2.4" result="soft" />
+      <feDisplacementMap in="SourceGraphic" in2="soft" scale="16" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </svg>
+
   <div id="app">
     <div id="view" class="view"></div>
     <div id="fabHost"></div>
