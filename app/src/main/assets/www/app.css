@@ -223,17 +223,45 @@ input:focus, select:focus, textarea:focus { outline: none; background: var(--md-
 @keyframes rip { to { transform: scale(1); opacity: 0; } }
 
 /* 工具 / 空状态 */
-.tools { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-.tool { background: var(--md-surface-container-low); border-radius: var(--r-md); padding: 14px; min-height: 92px;
-  display: flex; flex-direction: column; justify-content: space-between; text-align: left;
-  transition: transform .2s var(--ease-m3); animation: rowIn .3s both var(--ease-m3); }
-.tool:active { transform: scale(.97); }
-.tool b { font-size: 15px; font-weight: 600; }
-.tool span { font-size: 11.5px; color: var(--md-on-surface-variant); line-height: 1.4; }
-.tool .ico { width: 34px; height: 34px; border-radius: 10px; background: var(--md-primary-container);
-  color: var(--md-on-primary-container); display: grid; place-items: center; }
-.tool .ico svg { width: 18px; height: 18px; }
+.hero-pill { display: flex; align-items: center; gap: 14px; margin: 8px 0 18px;
+  background: var(--md-surface-container); border-radius: 30px; padding: 12px 20px 12px 12px; }
+.hero-pill .menu { width: 52px; height: 52px; flex: 0 0 52px; border-radius: 50%;
+  background: var(--md-surface-container-high); display: grid; place-items: center; color: var(--md-on-surface); }
+.hero-pill .menu span { display: block; width: 20px; height: 2.4px; border-radius: 2px; background: currentColor; margin: 2.6px auto; }
+.hero-pill b { display: block; font-size: 19px; font-weight: 600; letter-spacing: -.01em; line-height: 1.25; }
+.hero-pill em { display: flex; align-items: center; gap: 6px; font-style: normal;
+  font-size: 11.5px; color: var(--md-on-surface-variant); margin-top: 3px; }
+.hero-pill em i { width: 7px; height: 7px; border-radius: 50%; background: #2fbf71; display: block; }
+
+.tools { display: flex; flex-direction: column; gap: 8px; }
+.tool { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+  background: var(--md-surface-container); border-radius: 26px; padding: 12px 18px 12px 12px;
+  min-height: 78px; transition: transform .2s var(--ease-m3), background .2s;
+  animation: rowIn .3s both var(--ease-m3); }
+.tool:active { transform: scale(.98); background: var(--md-surface-container-high); }
+.tool .ico { width: 50px; height: 50px; flex: 0 0 50px; border-radius: 50%;
+  background: var(--md-surface-container-high); color: var(--md-on-surface);
+  display: grid; place-items: center; }
+.tool.on .ico { background: var(--md-primary); color: var(--md-on-primary); }
+.tool .ico svg { width: 22px; height: 22px; }
+.tool .t { display: block; font-size: 18px; font-weight: 600; letter-spacing: -.01em; line-height: 1.22; }
+.tool .d { display: flex; align-items: center; gap: 6px; font-size: 11.5px;
+  color: var(--md-on-surface-variant); margin-top: 4px; }
+.tool .d::before { content: ""; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--md-outline); flex: 0 0 6px; }
+.tool .go { margin-left: auto; flex: 0 0 auto; color: var(--md-outline); }
+
 .empty { text-align: center; color: var(--md-on-surface-variant); font-size: 13px; padding: 48px 0; }
+
+/* 老师快捷选择 */
+.chipwrap { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.chipwrap button { padding: 8px 14px; border-radius: var(--r-full); font-size: 13px;
+  background: var(--md-surface-container); color: var(--md-on-surface-variant);
+  transition: all .18s var(--ease-m3); }
+.chipwrap button.on { background: var(--md-primary); color: var(--md-on-primary); font-weight: 600; }
+.switchrow { display: flex; align-items: center; gap: 10px; padding: 10px 0; font-size: 13px;
+  color: var(--md-on-surface-variant); }
+.switchrow input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--md-primary); }
 
 /* 海报预览 */
 .preview-wrap { background: var(--md-surface-container); border-radius: var(--r-md); padding: 10px; margin-top: 12px; }

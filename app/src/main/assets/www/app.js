@@ -80,6 +80,7 @@
   if (!data.profiles) data.profiles = [{ name: S.klass, lessons: data.lessons }];
   if (!data.grades) data.grades = [];
   if (!S.subColors) S.subColors = {};
+  if (!data.teacherMap) data.teacherMap = {};
   if (!S.periods) S.periods = JSON.parse(JSON.stringify(PERIODS));
   else PERIODS = S.periods;
   data.lessons = data.profiles[data.activeProfile || 0].lessons;
@@ -311,6 +312,7 @@
     { k: 'subcolors', t: '科目颜色', d: '每科配一个颜色', i: 'drop' },
     { k: 'grades', t: '成绩记录', d: '记分数、算平均', i: 'chart' },
     { k: 'profiles', t: '班级切换', d: '多张课表分开存', i: 'box' },
+    { k: 'teachers', t: '老师快捷', d: '选科目自动带出老师', i: 'profile' },
     { k: 'checkin', t: '学习打卡', d: '连续打卡天数', i: 'flag' },
     { k: 'trend', t: '成绩趋势', d: '看分数怎么走', i: 'chart' },
     { k: 'speak', t: '朗读课表', d: '把今天念出来', i: 'help' },
@@ -338,17 +340,21 @@
   };
 
   function vTools() {
-    var s = '<header class="appbar"><div class="title"><p class="eyebrow">工具箱</p><h1>12 个实用工具<small>都在本机跑，不联网</small></h1></div></header>';
+    var s = '<header class="appbar"><div class="title"><p class="eyebrow">工具箱</p><h1>20 个工具<small>全在本机跑，不联网</small></h1></div></header>';
+    s += '<div class="hero-pill"><div class="menu"><div><span></span><span></span><span></span></div></div>' +
+      '<div><b>课程表工具</b><em><i></i>本机 · 离线可用</em></div></div>';
     s += '<div class="tools">';
     TOOLS.forEach(function (t, i) {
-      s += '<button class="tool" style="animation-delay:' + (i * 22) + 'ms" data-act="tool" data-v="' + t.k + '">' +
+      s += '<button class="tool" style="animation-delay:' + (i * 18) + 'ms" data-act="tool" data-v="' + t.k + '">' +
         '<div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + ICONS[t.i] + '</svg></div>' +
-        '<div><b>' + t.t + '</b><span>' + t.d + '</span></div></button>';
+        '<div><span class="t">' + t.t + '</span><span class="d">' + t.d + '</span></div>' +
+        '<svg class="go" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>' +
+        '</button>';
     });
     s += '</div>';
-    s += '<div class="section-title">今日概览</div>';
     var cnt = 0;
     for (var c = 1; c <= 5; c++) for (var r = 1; r < PERIODS.length; r++) if (data.lessons[c + '-' + PERIODS[r].id]) cnt++;
+    s += '<div class="section-title">今日概览</div>';
     s += '<div class="stat"><div><b>' + cnt + '</b><span>本周课程</span></div><div><b>' + data.todos.filter(function (t) { return !t.done; }).length + '</b><span>待办作业</span></div><div><b>' + data.exams.length + '</b><span>重要日期</span></div></div>';
     return s;
   }
@@ -463,6 +469,23 @@
       '<div class="btnrow"><button class="btn danger" data-act="del" data-key="' + key + '">清空</button><button class="btn tonal" data-act="close">关闭</button></div>');
   }
 
+  function allTeachers() {
+    var set = {};
+    Object.keys(data.lessons).forEach(function (k) {
+      var t = data.lessons[k].teacher;
+      if (t) set[t] = (set[t] || 0) + 1;
+    });
+    Object.keys(data.teacherMap || {}).forEach(function (k) { set[data.teacherMap[k]] = (set[data.teacherMap[k]] || 0) + 1; });
+    return Object.keys(set).sort(function (a, b) { return set[b] - set[a]; });
+  }
+  function teacherChips(current) {
+    var list = allTeachers();
+    if (!list.length) return '<span style="font-size:12px;color:var(--md-on-surface-variant)">还没有记录过老师</span>';
+    return list.slice(0, 10).map(function (t) {
+      return '<button type="button" class="' + (t === current ? 'on' : '') + '" data-act="pick-teacher" data-v="' + esc(t) + '">' + esc(t) + '</button>';
+    }).join('');
+  }
+
   function openEdit(key) {
     var parts = key.split('-'), day = +parts[0], pid = parts[1];
     var l = data.lessons[key] || { subject: 'chinese', teacher: '', room: '', note: '', week: '' };
@@ -475,9 +498,11 @@
       '<div><span class="flabel">节次</span><select id="e-period">' + pOpts + '</select></div></div>' +
       '<div class="line"><div><span class="flabel">科目</span><select id="e-subject">' + opts + '</select></div>' +
       '<div><span class="flabel">周次</span><select id="e-week"><option value="">每周</option><option value="odd"' + (l.week === 'odd' ? ' selected' : '') + '>仅单周</option><option value="even"' + (l.week === 'even' ? ' selected' : '') + '>仅双周</option></select></div></div>' +
-      '<div><span class="flabel">老师</span><input id="e-teacher" value="' + esc(l.teacher) + '" placeholder="王丽娟"></div>' +
+      '<div><span class="flabel">老师 · 点一下快速选择</span><input id="e-teacher" value="' + esc(l.teacher) + '" placeholder="王丽娟">' +
+      '<div class="chipwrap" id="e-teacher-chips">' + teacherChips(l.teacher) + '</div></div>' +
       '<div><span class="flabel">教室</span><input id="e-room" value="' + esc(l.room) + '" placeholder="实验楼 302"></div>' +
       '<div><span class="flabel">内容 / 备注</span><input id="e-note" value="' + esc(l.note) + '" placeholder="凸透镜成像实验"></div>' +
+      '<label class="switchrow"><input type="checkbox" id="e-bind" checked><span id="e-bind-text">把「' + esc(subN(l.subject)) + '」和这位老师记住</span></label>' +
       '</div><div class="btnrow"><button class="btn filled" data-act="save" data-key="' + key + '">保存</button>' +
       '<button class="btn tonal" data-act="close">取消</button></div>');
   }
@@ -648,6 +673,25 @@
 
   /* ---- 打卡 ---- */
   function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function openTeachers() {
+    var map = data.teacherMap || {};
+    var s = '<h2>老师快捷</h2><p class="sub">绑定后，改课时一选科目就自动带出老师。</p><div style="margin-top:14px">';
+    var keys = Object.keys(map);
+    if (!keys.length) s += '<p class="hint">还没有绑定。改课时勾上「把科目和老师记住」会自动记录，也可以在下面手动加。</p>';
+    keys.forEach(function (k) {
+      s += '<div class="tile" style="cursor:default">' +
+        '<div class="ico" style="background:' + subC(k) + '22;color:' + subC(k) + '">' + subS(k).slice(0, 1) + '</div>' +
+        '<div class="txt"><b>' + esc(subN(k)) + '</b><span>' + esc(map[k]) + '</span></div>' +
+        '<button class="btn text" data-act="unbind" data-v="' + k + '">解除</button></div>';
+    });
+    s += '</div><div class="form" style="margin-top:14px"><div class="line">' +
+      '<select id="tm-sub">' + Object.keys(SUBJECTS).map(function (k) { return '<option value="' + k + '">' + SUBJECTS[k].name + '</option>'; }).join('') + '</select>' +
+      '<input id="tm-teacher" placeholder="老师姓名"></div>' +
+      '<button class="btn filled block" data-act="bind-add">绑定</button></div>' +
+      '<div class="btnrow"><button class="btn text" data-act="close">关闭</button></div>';
+    openSheet(s);
+  }
+
   function openCheckin() {
     if (!data.checkins) data.checkins = [];
     var today = ymd(new Date());
@@ -965,6 +1009,24 @@
       case 'close': closeSheet(); break;
       case 'move-start': state.moving = key; closeSheet(); render(); toast('点一个格子放下'); break;
       case 'move-cancel': state.moving = null; render(); break;
+      case 'pick-teacher': {
+        var tin = document.getElementById('e-teacher');
+        if (tin) tin.value = v;
+        Array.prototype.forEach.call(document.querySelectorAll('#e-teacher-chips button'), function (b2) {
+          b2.classList.toggle('on', b2.getAttribute('data-v') === v);
+        });
+        break;
+      }
+      case 'bind-add': {
+        var sb = document.getElementById('tm-sub').value;
+        var tb = document.getElementById('tm-teacher').value.trim();
+        if (!tb) { toast('填一下老师名字'); break; }
+        data.teacherMap[sb] = tb; save(); openTeachers(); toast('已绑定');
+        break;
+      }
+      case 'unbind':
+        delete data.teacherMap[v]; save(); openTeachers();
+        break;
       case 'checkin-do':
         if (!data.checkins) data.checkins = [];
         if (data.checkins.indexOf(ymd(new Date())) < 0) { data.checkins.push(ymd(new Date())); save(); }
@@ -1044,6 +1106,9 @@
           week: document.getElementById('e-week').value
         };
         if (nk !== key) delete data.lessons[key];
+        var bindEl = document.getElementById('e-bind');
+        var curT = data.lessons[nk].teacher;
+        if (bindEl && bindEl.checked && curT) data.teacherMap[data.lessons[nk].subject] = curT;
         save(); closeSheet(); render(); toast('已保存');
         break;
       }
@@ -1193,7 +1258,7 @@
 
       case 'tool': {
         var map = { search: openSearch, stats: openStats, pomodoro: openPomodoro, todos: openTodos, exams: openExams,
-          weektype: openWeekType, periods: openPeriods, subcolors: openSubColors, grades: openGrades, profiles: openProfiles, checkin: openCheckin, trend: openTrend, speak: speakTimetable, 'today-left': openTodayLeft,
+          weektype: openWeekType, periods: openPeriods, subcolors: openSubColors, grades: openGrades, profiles: openProfiles, teachers: openTeachers, checkin: openCheckin, trend: openTrend, speak: speakTimetable, 'today-left': openTodayLeft,
           copytext: openCopyText, backup: openBackup, theme: openTheme,
           dark: function () { S.dark = !S.dark; save(); applyTheme(); render(true); },
           guide: function () { openGuide(0); }, about: openAbout, profile: openProfile };
@@ -1209,6 +1274,20 @@
     if (el) { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; setTimeout(function () { el.remove(); }, 320); }
     render();
   }
+
+  document.addEventListener('change', function (e) {
+    if (e.target.id !== 'e-subject') return;
+    var sub = e.target.value;
+    var tin = document.getElementById('e-teacher');
+    if (tin && data.teacherMap && data.teacherMap[sub] && !tin.value.trim()) {
+      tin.value = data.teacherMap[sub];
+      toast('已填入 ' + data.teacherMap[sub]);
+    }
+    var bt = document.getElementById('e-bind-text');
+    if (bt) bt.textContent = '把「' + subN(sub) + '」和这位老师记住';
+    var chips = document.getElementById('e-teacher-chips');
+    if (chips) chips.innerHTML = teacherChips(tin ? tin.value : '');
+  });
 
   document.addEventListener('input', function (e) {
     if (e.target.id === 's-q') runSearch(e.target.value);
