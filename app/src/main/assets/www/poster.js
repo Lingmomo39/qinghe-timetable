@@ -1020,11 +1020,173 @@
     return cv;
   }
 
+
+  /* ---------------- 壁纸（竖版 1080×2400） ---------------- */
+  function drawWallpaper(cv, cfg) {
+    var th = THEMES[cfg.theme] || THEMES.sakura;
+    var W2 = 1080, H2 = 2400;
+    cv.width = W2; cv.height = H2;
+    var ctx = cv.getContext('2d');
+    var g = ctx.createLinearGradient(0, 0, 0, H2);
+    g.addColorStop(0, th.bg);
+    g.addColorStop(1, mixHex(th.bg, 'white', .45));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W2, H2);
+
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = th.text;
+    ctx.font = '700 150px "PingFang SC","HarmonyOS Sans SC",sans-serif';
+    ctx.globalAlpha = .14;
+    ctx.fillText('课程表', W2 / 2, 210);
+    ctx.globalAlpha = 1;
+
+    ctx.font = '700 52px "PingFang SC",sans-serif';
+    ctx.fillStyle = th.text;
+    ctx.fillText(cfg.footer || '', W2 / 2, 400);
+
+    // 课表
+    var left = 80, right = W2 - 80, top = 520;
+    var labelW = 120, headH = 90;
+    var colW = (right - left - labelW) / 5;
+    var rowH = 128;
+    ctx.font = '500 34px "PingFang SC",sans-serif';
+    var days = ['一', '二', '三', '四', '五'];
+    for (var d = 0; d < 5; d++) {
+      ctx.fillStyle = th.heads[d % th.heads.length];
+      rr(ctx, left + labelW + d * colW + 4, top - headH, colW - 8, headH - 8, 24);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = '600 34px "PingFang SC",sans-serif';
+      ctx.fillText(days[d], left + labelW + d * colW + colW / 2, top - headH / 2 - 4);
+    }
+    for (var r = 0; r < 8; r++) {
+      var ry = top + r * rowH;
+      if (r % 2 === 1) {
+        ctx.fillStyle = 'rgba(255,255,255,.55)';
+        ctx.fillRect(left, ry, right - left, rowH);
+      }
+      ctx.fillStyle = th.text;
+      ctx.font = '600 30px "PingFang SC",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(['一', '二', '三', '四', '五', '六', '七', '八'][r], left + labelW / 2, ry + rowH / 2);
+      for (var c = 0; c < 5; c++) {
+        var l = cfg.grid[c] && cfg.grid[c][r];
+        if (!l) continue;
+        ctx.fillStyle = th.text;
+        ctx.font = '500 34px "PingFang SC",sans-serif';
+        ctx.fillText(l.name, left + labelW + c * colW + colW / 2, ry + rowH / 2);
+      }
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,.35)';
+    ctx.lineWidth = 2;
+    for (var i = 0; i <= 8; i++) {
+      var y = top + i * rowH;
+      ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.8)';
+    ctx.font = '400 28px "PingFang SC",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('青禾课程表', W2 / 2, H2 - 120);
+    return cv;
+  }
+
+  /* ---------------- 成绩单 ---------------- */
+  function drawReport(cv, rows, cfg) {
+    var th = THEMES[cfg.theme] || THEMES.sakura;
+    var W2 = 1600, H2 = 1100;
+    cv.width = W2; cv.height = H2;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W2, H2);
+    ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W2, 170);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = th.text;
+    ctx.font = '700 58px "PingFang SC","HarmonyOS Sans SC",sans-serif';
+    ctx.fillText('成绩单', 90, 92);
+    ctx.font = '400 26px "PingFang SC",sans-serif';
+    ctx.fillStyle = 'rgba(60,50,60,.6)';
+    ctx.fillText(cfg.footer || '', 92, 138);
+
+    var cols = ['科目', '考试', '得分', '满分', '折算', '日期'];
+    var left = 90, right = W2 - 90, top = 240;
+    var colW = (right - left) / cols.length;
+    var rowH = Math.min(72, (H2 - top - 120) / Math.max(rows.length + 1, 1));
+
+    ctx.fillStyle = '#f3f6fc';
+    ctx.fillRect(left, top, right - left, rowH);
+    ctx.fillStyle = '#31405c';
+    ctx.font = '600 28px "PingFang SC",sans-serif';
+    ctx.textAlign = 'center';
+    cols.forEach(function (c, i) {
+      ctx.fillText(c, left + colW * i + colW / 2, top + rowH / 2);
+    });
+    rows.forEach(function (r2, ri) {
+      var y = top + rowH * (ri + 1);
+      if (ri % 2 === 1) { ctx.fillStyle = '#fafcff'; ctx.fillRect(left, y, right - left, rowH); }
+      ctx.fillStyle = '#2b3550';
+      ctx.font = '400 26px "PingFang SC",sans-serif';
+      r2.forEach(function (v, ci) {
+        ctx.fillText(String(v), left + colW * ci + colW / 2, y + rowH / 2);
+      });
+    });
+    ctx.strokeStyle = '#e3e8f2'; ctx.lineWidth = 2;
+    for (var i = 0; i <= rows.length + 1; i++) {
+      var yy = top + rowH * i;
+      ctx.beginPath(); ctx.moveTo(left, yy); ctx.lineTo(right, yy); ctx.stroke();
+    }
+    return cv;
+  }
+
+  /* ---------------- 学期日历 ---------------- */
+  function drawCalendar(cv, cfg) {
+    var th = THEMES[cfg.theme] || THEMES.sakura;
+    var W2 = 1200, H2 = 1500;
+    cv.width = W2; cv.height = H2;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W2, H2);
+    ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W2, 150);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = th.text;
+    ctx.font = '700 52px "PingFang SC",sans-serif';
+    ctx.fillText(cfg.year + ' 年 ' + cfg.month + ' 月', W2 / 2, 78);
+
+    var first = new Date(cfg.year, cfg.month - 1, 1);
+    var startDow = (first.getDay() + 6) % 7;
+    var daysIn = new Date(cfg.year, cfg.month, 0).getDate();
+    var cellW = (W2 - 100) / 7, cellH = 150;
+    var head = ['一', '二', '三', '四', '五', '六', '日'];
+    ctx.font = '600 30px "PingFang SC",sans-serif';
+    ctx.fillStyle = '#8b94a6';
+    head.forEach(function (h, i) { ctx.fillText(h, 50 + cellW * i + cellW / 2, 200); });
+
+    var marks = cfg.marks || {};
+    for (var d = 1; d <= daysIn; d++) {
+      var idx = startDow + d - 1;
+      var col = idx % 7, row = Math.floor(idx / 7);
+      var x = 50 + col * cellW, y = 230 + row * cellH;
+      ctx.fillStyle = '#f7f9fd';
+      rr(ctx, x + 6, y + 6, cellW - 12, cellH - 12, 18);
+      ctx.fill();
+      ctx.fillStyle = (col >= 5) ? '#b0b8c8' : '#2b3550';
+      ctx.font = '500 34px "PingFang SC",sans-serif';
+      ctx.fillText(String(d), x + cellW / 2, y + 52);
+      var ev = marks[d];
+      if (ev) {
+        ctx.fillStyle = th.cloud || th.accent || '#e9929b';
+        rr(ctx, x + 14, y + 86, cellW - 28, 34, 12);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.font = '500 20px "PingFang SC",sans-serif';
+        ctx.fillText(ev.slice(0, 4), x + cellW / 2, y + 103);
+      }
+    }
+    return cv;
+  }
+
   global.Poster = {
     W: W, H: H, THEMES: THEMES, STYLES: STYLES,
     draw: drawPoster, drawTable: drawTable, drawMinimal: drawMinimal,
     drawElegant: drawElegant, drawCustom: drawCustom, customPalette: customPalette,
-    drawShareCard: drawShareCard,
+    drawShareCard: drawShareCard, drawWallpaper: drawWallpaper,
+    drawReport: drawReport, drawCalendar: drawCalendar,
     buildXlsx: buildXlsx, buildDocx: buildDocx, zipStore: zipStore,
     jpegToPdf: jpegToPdf, dataUrlToBytes: dataUrlToBytes,
     buildDoc: buildDoc, buildHtml: buildHtml, buildCsv: buildCsv, gridOf: gridOf

@@ -81,6 +81,13 @@
   if (!data.grades) data.grades = [];
   if (!S.subColors) S.subColors = {};
   if (!data.teacherMap) data.teacherMap = {};
+  if (!data.swapLog) data.swapLog = [];
+  if (!data.focusLog) data.focusLog = [];
+  if (!data.holidays) data.holidays = {};
+  if (!S.city) S.city = '北京';
+  if (S.remindOn === undefined) S.remindOn = false;
+  if (!S.remindMin) S.remindMin = 5;
+  if (!S.darkSeed) S.darkSeed = '#7a8fd8';
   if (!S.periods) S.periods = JSON.parse(JSON.stringify(PERIODS));
   else PERIODS = S.periods;
   data.lessons = data.profiles[data.activeProfile || 0].lessons;
@@ -136,7 +143,7 @@
 
   /* ---------------- 主题 ---------------- */
   function applyTheme() {
-    Monet.apply(S.seed, S.dark);
+    Monet.apply(S.dark ? (S.darkSeed || S.seed) : S.seed, S.dark);
     document.documentElement.setAttribute('data-dark', S.dark ? '1' : '0');
     var meta = document.querySelector('meta[name=theme-color]');
     if (meta) meta.setAttribute('content', S.dark ? '#101418' : '#f8f9fd');
@@ -222,7 +229,8 @@
         var wkTag = l.week === 'odd' ? '<span class="chip tonal">单周</span>' : l.week === 'even' ? '<span class="chip tonal">双周</span>' : '';
         s += '<button class="' + cls + '"' + style + ' data-act="open" data-key="' + key + '"><div style="min-width:0">' +
           '<div class="name">' + esc(subN(l.subject)) + chip + wkTag + '</div>' +
-          '<div class="meta">' + esc(l.teacher || '—') + (l.note ? ' · ' + esc(l.note) : '') + '</div></div>' +
+          '<div class="meta">' + esc(l.teacher || '—') + (l.note ? ' · ' + esc(l.note) : '') +
+          (todoCountOf(l.subject) ? ' · ' + todoCountOf(l.subject) + ' 项作业' : '') + '</div></div>' +
           (l.room ? '<span class="room">' + esc(l.room) + '</span>' : '') + '</button>';
       }
       s += '</div>';
@@ -329,7 +337,18 @@
     { k: 'checkin', t: '学习打卡', d: '连续打卡天数', i: 'flag' },
     { k: 'trend', t: '成绩趋势', d: '看分数怎么走', i: 'chart' },
     { k: 'speak', t: '朗读课表', d: '把今天念出来', i: 'help' },
-    { k: 'today-left', t: '还要上几节', d: '距离放学还有多久', i: 'timer' }
+    { k: 'today-left', t: '还要上几节', d: '距离放学还有多久', i: 'timer' },
+    { k: 'weather', t: '天气', d: '今天穿什么、带不带伞', i: 'drop' },
+    { k: 'remind', t: '上课提醒', d: '课前几分钟弹通知', i: 'timer' },
+    { k: 'progress', t: '课程进度', d: '每科讲到哪了', i: 'chart' },
+    { k: 'template', t: '课表模板', d: '常规周 / 考试周分开存', i: 'box' },
+    { k: 'swap-log', t: '换课记录', d: '搬过的课可撤销', i: 'copy' },
+    { k: 'share-code', t: '共享课表', d: '生成课表码发给同学', i: 'copy' },
+    { k: 'report', t: '成绩单', d: '汇总并导出', i: 'chart' },
+    { k: 'calendar', t: '学期日历', d: '考试和假期标记', i: 'cal' },
+    { k: 'wallpaper', t: '课表壁纸', d: '设成手机壁纸', i: 'drop' },
+    { k: 'focus-stats', t: '学习时长', d: '专注记录统计', i: 'timer' },
+    { k: 'dark-theme', t: '深色主题', d: '三套深色配色', i: 'moon' }
   ];
 
   var ICONS = {
@@ -353,7 +372,7 @@
   };
 
   function vTools() {
-    var s = '<header class="appbar"><div class="title"><p class="eyebrow">工具箱</p><h1>21 个工具<small>全在本机跑，不联网</small></h1></div></header>';
+    var s = '<header class="appbar"><div class="title"><p class="eyebrow">工具箱</p><h1>32 个工具<small>全在本机跑，不联网</small></h1></div></header>';
     s += '<div class="hero-pill"><div class="menu"><div><span></span><span></span><span></span></div></div>' +
       '<div><b>课程表工具</b><em><i></i>本机 · 离线可用</em></div></div>';
     s += '<div class="tools">';
@@ -485,6 +504,10 @@
   }
 
   /* ---------------- 弹层内容 ---------------- */
+  function todoCountOf(subject) {
+    return (data.todos || []).filter(function (t) { return !t.done && t.subject === subject; }).length;
+  }
+
   function openDetail(key) {
     var l = data.lessons[key];
     if (!l) return openEdit(key);
@@ -495,9 +518,12 @@
       '<dl class="kv"><div><dt>老师</dt><dd>' + esc(l.teacher || '—') + '</dd></div>' +
       '<div><dt>教室</dt><dd>' + esc(l.room || '—') + '</dd></div>' +
       '<div><dt>内容</dt><dd>' + esc(l.note || '—') + '</dd></div>' +
-      '<div><dt>周次</dt><dd>' + (l.week === 'odd' ? '仅单周' : l.week === 'even' ? '仅双周' : '每周') + '</dd></div></dl>' +
+      '<div><dt>周次</dt><dd>' + (l.week === 'odd' ? '仅单周' : l.week === 'even' ? '仅双周' : '每周') + '</dd></div>' +
+      '<div><dt>进度</dt><dd>' + esc(l.progress || '—') + '</dd></div>' +
+      '<div><dt>作业</dt><dd>' + todoCountOf(l.subject) + ' 项未完成</dd></div></dl>' +
       '<div class="btnrow"><button class="btn filled" data-act="edit" data-key="' + key + '">编辑这节课</button></div>' +
-      '<div class="btnrow"><button class="btn tonal" data-act="move-start" data-key="' + key + '">搬到别的格子</button></div>' +
+      '<div class="btnrow"><button class="btn tonal" data-act="move-start" data-key="' + key + '">搬到别的格子</button>' +
+      '<button class="btn tonal" data-act="set-progress" data-key="' + key + '">记进度</button></div>' +
       '<div class="btnrow"><button class="btn danger" data-act="del" data-key="' + key + '">清空</button><button class="btn tonal" data-act="close">关闭</button></div>');
   }
 
@@ -654,6 +680,9 @@
     if (!a) return;
     data.lessons[to] = a;
     if (b) data.lessons[from] = b; else delete data.lessons[from];
+    if (!data.swapLog) data.swapLog = [];
+    data.swapLog.unshift({ from: from, to: to, at: Date.now() });
+    if (data.swapLog.length > 30) data.swapLog.pop();
     save();
   }
 
@@ -672,7 +701,16 @@
     } else if (PERIODS.length && nowMin() > hm(PERIODS[PERIODS.length - 1].end)) {
       body = '今天的课结束了';
     }
-    try { return JSON.stringify({ title: head, body: body }); } catch (e) { return ''; }
+    var lines = [body];
+    var started = false;
+    PERIODS.forEach(function (p2) {
+      var l2 = data.lessons[day + '-' + p2.id];
+      if (!l2 || weekFiltered(l2)) return;
+      if (p2.start === (PERIODS[nextIdx] || {}).start) started = true;
+      if (!started) return;
+      if (lines.length < 4) lines.push(p2.start + ' ' + subN(l2.subject));
+    });
+    try { return JSON.stringify({ title: head, body: body, lines: lines }); } catch (e) { return ''; }
   }
 
   function shareRows() {
@@ -823,6 +861,261 @@
   }
 
 
+
+  /* ---- 换课记录 ---- */
+  function openSwapLog() {
+    var log = data.swapLog || [];
+    var s = '<h2>换课记录</h2><p class="sub">最近的搬移可以撤销</p>';
+    if (!log.length) s += '<p class="hint" style="margin-top:14px">还没有搬过课。在课程详情里点「搬到别的格子」。</p>';
+    log.slice(0, 12).forEach(function (x, i) {
+      var f = x.from.split('-'), t = x.to.split('-');
+      s += '<div class="tile" style="cursor:default"><div class="ico">' + (i + 1) + '</div>' +
+        '<div class="txt"><b>' + DAYN[+f[0]] + ' ' + periodLabel(f[1]) + ' → ' + DAYN[+t[0]] + ' ' + periodLabel(t[1]) + '</b>' +
+        '<span>' + new Date(x.at).toLocaleString('zh-CN', { hour12: false }).slice(5, 16) + '</span></div>' +
+        '<button class="btn text" data-act="swap-undo" data-v="' + i + '">撤销</button></div>';
+    });
+    s += '<div class="btnrow"><button class="btn text" data-act="close">关闭</button></div>';
+    openSheet(s);
+  }
+  function periodLabel(pid) {
+    var p = PERIODS.filter(function (x) { return x.id === pid; })[0];
+    return p ? p.label : pid;
+  }
+
+  /* ---- 课程进度 ---- */
+  function openProgress() {
+    var rows = [];
+    Object.keys(data.lessons).forEach(function (k) {
+      var l = data.lessons[k];
+      if (l && l.progress) rows.push({ k: k, l: l });
+    });
+    var s = '<h2>课程进度</h2><p class="sub">在课程详情里可以写「讲到第几章」</p>';
+    if (!rows.length) s += '<p class="hint" style="margin-top:14px">还没有记录。打开任意一节课 → 记进度。</p>';
+    rows.slice(0, 30).forEach(function (r2) {
+      s += '<button class="tile" data-act="open" data-key="' + r2.k + '">' +
+        '<div class="ico" style="background:' + subC(r2.l.subject) + '22;color:' + subC(r2.l.subject) + '">' + subS(r2.l.subject).slice(0, 1) + '</div>' +
+        '<div class="txt"><b>' + esc(subN(r2.l.subject)) + '</b><span>' + esc(r2.l.progress) + '</span></div></button>';
+    });
+    s += '<div class="btnrow"><button class="btn text" data-act="close">关闭</button></div>';
+    openSheet(s);
+  }
+
+  /* ---- 课表模板 ---- */
+  function openTemplate() {
+    var s = '<h2>课表模板</h2><p class="sub">常规周、考试周各存一份，切换即可</p>';
+    data.profiles.forEach(function (p, i) {
+      s += '<button class="tile" data-act="profile-switch" data-v="' + i + '">' +
+        '<div class="ico">' + (i === (data.activeProfile || 0) ? '✓' : '') + '</div>' +
+        '<div class="txt"><b>' + esc(p.name) + '</b><span>' + Object.keys(p.lessons || {}).length + ' 节课</span></div>' +
+        (i === (data.activeProfile || 0) ? '<span class="chip">当前</span>' : '') + '</button>';
+    });
+    s += '<div class="form" style="margin-top:12px"><input id="tpl-name" placeholder="模板名，如 考试周">' +
+      '<button class="btn tonal block" data-act="tpl-copy">复制当前课表为这个模板</button></div>' +
+      '<div class="btnrow"><button class="btn text" data-act="close">关闭</button></div>';
+    openSheet(s);
+  }
+
+  /* ---- 共享课表（码） ---- */
+  function makeShareCode() {
+    var payload = { v: 1, s: S.klass, l: {} };
+    Object.keys(data.lessons).forEach(function (k) {
+      var x = data.lessons[k];
+      payload.l[k] = [x.subject, x.teacher || '', x.room || '', x.note || ''];
+    });
+    return btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+  }
+  function openShareCode() {
+    var code = makeShareCode();
+    openSheet('<h2>共享课表</h2><p class="sub">把这段代码发给同学，他在「导入」里粘贴就能得到同一张课表</p>' +
+      '<textarea id="codeBox" readonly style="min-height:150px;margin-top:12px;font-size:12px">' + esc(code) + '</textarea>' +
+      '<div class="btnrow"><button class="btn filled" data-act="code-copy">复制</button>' +
+      '<button class="btn tonal" data-act="code-import">导入别人的码</button></div>' +
+      '<p class="hint">共 ' + Object.keys(data.lessons).length + ' 节课 · ' + Math.round(code.length / 1024 * 10) / 10 + ' KB</p>');
+  }
+
+  /* ---- 学习时长 ---- */
+  function openFocusStats() {
+    var log = data.focusLog || [];
+    var week = [];
+    for (var i = 6; i >= 0; i--) {
+      var d = new Date(); d.setDate(d.getDate() - i);
+      var key = ymd(d);
+      var min = log.filter(function (x) { return x.date === key; }).reduce(function (a, b) { return a + b.minutes; }, 0);
+      week.push({ label: ['日', '一', '二', '三', '四', '五', '六'][d.getDay()], min: min });
+    }
+    var total = week.reduce(function (a, b) { return a + b.min; }, 0);
+    var max = Math.max.apply(null, week.map(function (w) { return w.min; })) || 1;
+    var s = '<h2>学习时长</h2><p class="sub">近 7 天专注 ' + total + ' 分钟</p><div style="margin-top:18px">';
+    week.forEach(function (w) {
+      s += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">' +
+        '<span style="width:24px;font-size:13px;color:var(--md-on-surface-variant)">' + w.label + '</span>' +
+        '<div class="bar" style="flex:1"><i style="width:' + Math.round(w.min / max * 100) + '%"></i></div>' +
+        '<span style="width:52px;text-align:right;font-size:12px;color:var(--md-on-surface-variant)">' + w.min + 'm</span></div>';
+    });
+    s += '</div><p class="hint">每次番茄钟跑完自动记一笔。</p><div class="btnrow"><button class="btn text" data-act="close">关闭</button></div>';
+    openSheet(s);
+  }
+
+  /* ---- 深色主题 ---- */
+  function openDarkTheme() {
+    var presets = [
+      { name: '夜蓝', color: '#4a63c8' },
+      { name: '墨绿', color: '#3f8f6e' },
+      { name: '暗紫', color: '#7c5bb8' },
+      { name: '酒红', color: '#a8495a' },
+      { name: '石墨', color: '#6b7280' }
+    ];
+    var s = '<h2>深色主题</h2><p class="sub">深色模式下的主色调</p><div class="swatches">';
+    presets.forEach(function (p) {
+      s += '<button class="swatch' + (S.darkSeed === p.color ? ' on' : '') + '" data-act="set-darkseed" data-v="' + p.color + '"><i style="background:' + p.color + '"></i>' + p.name + '</button>';
+    });
+    s += '</div><div class="btnrow"><button class="btn ' + (S.dark ? 'tonal' : 'filled') + '" data-act="setdark" data-v="1">切到深色看效果</button></div>' +
+      '<div class="btnrow"><button class="btn text" data-act="close">关闭</button></div>';
+    openSheet(s);
+  }
+
+
+
+  /* ---- 天气 ---- */
+  var WEATHER_TXT = {
+    0: ['晴', '☀️'], 1: ['多云', '🌤'], 2: ['多云', '⛅'], 3: ['阴', '☁️'],
+    45: ['有雾', '🌫'], 48: ['雾凇', '🌫'],
+    51: ['小毛雨', '🌦'], 53: ['毛毛雨', '🌦'], 55: ['毛毛雨', '🌧'],
+    61: ['小雨', '🌦'], 63: ['中雨', '🌧'], 65: ['大雨', '🌧'],
+    71: ['小雪', '🌨'], 73: ['中雪', '🌨'], 75: ['大雪', '❄️'],
+    80: ['阵雨', '🌦'], 81: ['阵雨', '🌧'], 82: ['强阵雨', '⛈'],
+    95: ['雷阵雨', '⛈'], 96: ['雷雨冰雹', '⛈'], 99: ['雷雨冰雹', '⛈']
+  };
+  function weatherLabel(code) { return WEATHER_TXT[code] || ['未知', '🌡']; }
+
+  function loadWeather() {
+    var box = document.getElementById('w-body');
+    if (box) box.innerHTML = '<p class="hint">正在获取…</p>';
+    var city = (document.getElementById('w-city') || {}).value || S.city;
+    fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(city) + '&count=1&language=zh&format=json')
+      .then(function (r) { return r.json(); })
+      .then(function (g) {
+        if (!g.results || !g.results.length) throw new Error('没找到这个城市');
+        var loc = g.results[0];
+        return fetch('https://api.open-meteo.com/v1/forecast?latitude=' + loc.latitude + '&longitude=' + loc.longitude +
+          '&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min' +
+          '&timezone=auto&forecast_days=3').then(function (r2) { return r2.json(); })
+          .then(function (w) {
+            S.city = city; S.weather = { at: Date.now(), cur: w.current, daily: w.daily, name: loc.name };
+            save();
+            renderWeather(S.weather);
+          });
+      })
+      .catch(function (e) {
+        if (box) box.innerHTML = '<p class="hint">获取失败（' + (e.message || '无网络') + '）。App 本身不联网，天气需要连网。</p>';
+      });
+  }
+  function renderWeather(w) {
+    var box = document.getElementById('w-body');
+    if (!box || !w) return;
+    var lab = weatherLabel(w.cur.weather_code);
+    var html = '<div style="display:flex;align-items:center;gap:16px">' +
+      '<div style="font-size:46px">' + lab[1] + '</div>' +
+      '<div><div style="font-size:32px;font-weight:700">' + Math.round(w.cur.temperature_2m) + '°</div>' +
+      '<div style="font-size:13px;color:var(--md-on-surface-variant)">' + esc(w.name) + ' · ' + lab[0] + '</div></div></div>';
+    html += '<div class="stat" style="margin-top:16px">';
+    for (var i = 0; i < 3; i++) {
+      var code = w.daily.weather_code[i];
+      var l2 = weatherLabel(code);
+      html += '<div><b>' + l2[1] + '</b><span>' + Math.round(w.daily.temperature_2m_max[i]) + '° / ' +
+        Math.round(w.daily.temperature_2m_min[i]) + '°</span></div>';
+    }
+    html += '</div><p class="hint">数据来自 open-meteo，仅在你点获取时联网。</p>';
+    box.innerHTML = html;
+  }
+  function openWeather() {
+    openSheet('<h2>天气</h2><p class="sub">决定今天穿什么、带不带伞</p>' +
+      '<div class="form" style="margin-top:12px"><div class="line"><input id="w-city" value="' + esc(S.city) + '" placeholder="城市，如 北京">' +
+      '<button class="btn tonal" data-act="weather-fetch" style="flex:0 0 92px">获取</button></div></div>' +
+      '<div id="w-body" style="margin-top:16px"></div>' +
+      '<div class="btnrow"><button class="btn text" data-act="close">关闭</button></div>');
+    if (S.weather) renderWeather(S.weather);
+  }
+
+  /* ---- 上课提醒 ---- */
+  function pushReminders() {
+    if (!window.AndroidBridge || !window.AndroidBridge.scheduleReminders) {
+      toast('这个环境不支持系统通知（用 APK 版可以）');
+      return;
+    }
+    try {
+      if (!S.remindOn) { window.AndroidBridge.scheduleReminders('[]'); toast('提醒已关闭'); return; }
+      var items = [];
+      PERIODS.forEach(function (p) {
+        var l = data.lessons[state.day + '-' + p.id];
+        if (!l || weekFiltered(l)) return;
+        items.push({ time: p.start, name: subN(l.subject), room: l.room || '' });
+      });
+      window.AndroidBridge.scheduleReminders(JSON.stringify({ min: S.remindMin, items: items }));
+      toast('已排程 ' + items.length + ' 节课');
+    } catch (e) { toast('排程失败'); }
+  }
+  function openRemind() {
+    openSheet('<h2>上课提醒</h2><p class="sub">课前几分钟弹一条通知</p>' +
+      '<label class="switchrow" style="margin-top:12px"><input type="checkbox" id="rm-on"' + (S.remindOn ? ' checked' : '') + '><span>开启提醒</span></label>' +
+      '<div class="form"><div><span class="flabel">提前几分钟</span><input id="rm-min" type="number" min="1" max="30" value="' + S.remindMin + '"></div></div>' +
+      '<div class="btnrow"><button class="btn filled" data-act="remind-save">保存并排程</button><button class="btn tonal" data-act="remind-test">发一条试试</button></div>' +
+      '<p class="hint">只排今天剩下的课；每次打开 App 会重新排。首次使用需要允许通知权限。</p>');
+  }
+
+  /* ---- 成绩单 ---- */
+  function openReport() {
+    var g = data.grades.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    if (!g.length) { toast('先在「成绩记录」里记几条'); return; }
+    var rows = g.map(function (x) {
+      return [subN(x.subject), x.name || '测验', x.score, x.full || 100, Math.round(x.score / (x.full || 100) * 100), x.date];
+    });
+    openSheet('<h2>成绩单</h2><p class="sub">' + g.length + ' 条记录 · 平均 ' +
+      (g.reduce(function (a, x) { return a + x.score / (x.full || 100) * 100; }, 0) / g.length).toFixed(1) + '</p>' +
+      '<div class="preview-wrap" style="margin-top:12px"><canvas id="repCv"></canvas></div>' +
+      '<div class="btnrow"><button class="btn filled" data-act="report-png">导出 PNG</button>' +
+      '<button class="btn tonal" data-act="report-pdf">导出 PDF</button></div>' +
+      '<div class="btnrow"><button class="btn text" data-act="close">关闭</button></div>');
+    requestAnimationFrame(function () {
+      var cv = document.getElementById('repCv');
+      if (cv) Poster.drawReport(cv, rows, posterCfg());
+    });
+  }
+
+  /* ---- 学期日历 ---- */
+  function renderCalendar() {
+    var marks = {};
+    (data.exams || []).forEach(function (e) {
+      var p = e.date.split('-');
+      if (+p[0] === state.calYear && +p[1] === state.calMonth) marks[+p[2]] = e.name;
+    });
+    var cv = document.getElementById('calCv');
+    if (!cv) return;
+    Poster.drawCalendar(cv, { year: state.calYear, month: state.calMonth, marks: marks, theme: curStyle().palette });
+  }
+  function openCalendar() {
+    var d = new Date();
+    if (!state.calYear) { state.calYear = d.getFullYear(); state.calMonth = d.getMonth() + 1; }
+    openSheet('<h2>学期日历</h2><p class="sub">考试日期会标在格子里</p>' +
+      '<div class="preview-wrap" style="margin-top:12px"><canvas id="calCv"></canvas></div>' +
+      '<div class="btnrow"><button class="btn tonal" data-act="cal-prev">上个月</button>' +
+      '<button class="btn tonal" data-act="cal-next">下个月</button></div>' +
+      '<div class="btnrow"><button class="btn text" data-act="cal-today">回到本月</button><button class="btn text" data-act="close">关闭</button></div>');
+    requestAnimationFrame(renderCalendar);
+  }
+
+  /* ---- 课表壁纸 ---- */
+  function openWallpaper() {
+    openSheet('<h2>课表壁纸</h2><p class="sub">1080 × 2400，竖屏手机一拍即用</p>' +
+      '<div class="preview-wrap" style="margin-top:12px"><canvas id="wpCv" style="max-height:44vh;width:auto;margin:0 auto"></canvas></div>' +
+      '<div class="btnrow"><button class="btn filled" data-act="wallpaper-save">保存到相册</button><button class="btn text" data-act="close">关闭</button></div>');
+    requestAnimationFrame(function () {
+      var cv = document.getElementById('wpCv');
+      if (cv) Poster.drawWallpaper(cv, posterCfg());
+    });
+  }
+
+
   function openCustomStyle() {
     var cs = S.customStyle;
     var layouts = [['card', '手绘卡片'], ['table', '表格'], ['minimal', '极简'], ['elegant', '高级']];
@@ -902,12 +1195,22 @@
     if (!el) { clearInterval(pomoTimer); pomoTimer = null; return; }
     pomoLeft = Math.max(0, pomoLeft - 1);
     el.textContent = pad(Math.floor(pomoLeft / 60)) + ':' + pad(pomoLeft % 60);
-    if (pomoLeft === 0) { clearInterval(pomoTimer); pomoTimer = null; buzz(300); toast('专注结束，休息一下'); var b = document.getElementById('pomoBtn'); if (b) b.textContent = '开始'; }
+    if (pomoLeft === 0) {
+      clearInterval(pomoTimer); pomoTimer = null; buzz(300);
+      if (!data.focusLog) data.focusLog = [];
+      data.focusLog.push({ date: ymd(new Date()), minutes: 25 });
+      save();
+      toast('专注结束，已记 25 分钟');
+      var b = document.getElementById('pomoBtn'); if (b) b.textContent = '开始';
+    }
   }
 
   function openTodos() {
     var s = '<h2>作业清单</h2><p class="sub">' + data.todos.filter(function (t) { return !t.done; }).length + ' 项未完成</p>';
-    s += '<div class="form" style="margin-top:12px"><div class="line"><input id="td-text" placeholder="例如 数学练习册 P48"></div>' +
+    s += '<div class="form" style="margin-top:12px"><div class="line"><input id="td-text" placeholder="例如 数学练习册 P48">' +
+      '<select id="td-sub" style="flex:0 0 110px">' + Object.keys(SUBJECTS).map(function (k) {
+        return '<option value="' + k + '">' + SUBJECTS[k].name + '</option>';
+      }).join('') + '</select></div>' +
       '<button class="btn filled block" data-act="todo-add">添加作业</button></div><div style="margin-top:14px">';
     if (!data.todos.length) s += '<p class="hint">还没有作业，加一条吧。</p>';
     data.todos.forEach(function (t, i) {
@@ -1063,6 +1366,93 @@
       }
       case 'unbind':
         delete data.teacherMap[v]; save(); openTeachers();
+        break;
+      case 'weather': openWeather(); break;
+      case 'weather-fetch':
+        loadWeather();
+        break;
+      case 'remind': openRemind(); break;
+      case 'remind-save':
+        S.remindOn = document.getElementById('rm-on').checked;
+        S.remindMin = Math.max(1, Math.min(30, +document.getElementById('rm-min').value || 5));
+        save(); pushReminders(); closeSheet();
+        break;
+      case 'remind-test':
+        if (window.AndroidBridge && window.AndroidBridge.scheduleReminders) {
+          window.AndroidBridge.scheduleReminders(JSON.stringify({ min: 0, test: true, items: [] }));
+          toast('已发送测试通知');
+        } else toast('这个环境不支持系统通知');
+        break;
+      case 'report': openReport(); break;
+      case 'report-png': {
+        var rcv = document.getElementById('repCv');
+        if (rcv) saveFile('成绩单-' + ymd(new Date()) + '.png', 'image/png', Poster.dataUrlToBytes(rcv.toDataURL('image/png')));
+        break;
+      }
+      case 'report-pdf': {
+        var rcv2 = document.getElementById('repCv');
+        if (rcv2) {
+          var jpg = Poster.dataUrlToBytes(rcv2.toDataURL('image/jpeg', 0.92));
+          saveFile('成绩单-' + ymd(new Date()) + '.pdf', 'application/pdf', Poster.jpegToPdf(jpg, 842, 595));
+        }
+        break;
+      }
+      case 'calendar': openCalendar(); break;
+      case 'cal-prev':
+        state.calMonth--; if (state.calMonth < 1) { state.calMonth = 12; state.calYear--; }
+        renderCalendar(); break;
+      case 'cal-next':
+        state.calMonth++; if (state.calMonth > 12) { state.calMonth = 1; state.calYear++; }
+        renderCalendar(); break;
+      case 'cal-today': {
+        var dt = new Date(); state.calYear = dt.getFullYear(); state.calMonth = dt.getMonth() + 1;
+        renderCalendar(); break;
+      }
+      case 'wallpaper': openWallpaper(); break;
+      case 'wallpaper-save': {
+        var wcv = document.getElementById('wpCv');
+        if (wcv) saveFile('课程表壁纸.png', 'image/png', Poster.dataUrlToBytes(wcv.toDataURL('image/png')));
+        break;
+      }
+      case 'swap-undo': {
+        var rec = (data.swapLog || [])[+v];
+        if (rec) { doMove(rec.to, rec.from); data.swapLog.splice(+v, 1); save(); openSwapLog(); render(true); toast('已撤销'); }
+        break;
+      }
+      case 'tpl-copy': {
+        var nm = (document.getElementById('tpl-name').value || '').trim() || ('模板 ' + (data.profiles.length + 1));
+        data.profiles.push({ name: nm, lessons: JSON.parse(JSON.stringify(data.lessons)) });
+        save(); openTemplate(); toast('已保存模板');
+        break;
+      }
+      case 'code-copy': {
+        var cb = document.getElementById('codeBox');
+        cb.select(); cb.setSelectionRange(0, 999999);
+        var okc = false;
+        try { okc = document.execCommand('copy'); } catch (e) {}
+        if (!okc && navigator.clipboard) { navigator.clipboard.writeText(cb.value); okc = true; }
+        toast(okc ? '课表码已复制' : '请长按文本框复制');
+        break;
+      }
+      case 'code-import': {
+        var raw2 = prompt('粘贴同学发来的课表码：');
+        if (!raw2) break;
+        try {
+          var obj = JSON.parse(decodeURIComponent(escape(atob(raw2.trim()))));
+          if (!obj.l) throw new Error('格式不对');
+          var nl = {};
+          Object.keys(obj.l).forEach(function (k) {
+            var a = obj.l[k];
+            nl[k] = { subject: a[0], teacher: a[1], room: a[2], note: a[3], week: '' };
+          });
+          data.lessons = nl;
+          data.profiles[data.activeProfile || 0].lessons = nl;
+          save(); closeSheet(); render(); toast('已导入 ' + Object.keys(nl).length + ' 节课');
+        } catch (e) { toast('导入失败：' + e.message); }
+        break;
+      }
+      case 'set-darkseed':
+        S.darkSeed = v; save(); applyTheme(); openDarkTheme(); render(true);
         break;
       case 'checkin-do':
         if (!data.checkins) data.checkins = [];
@@ -1271,7 +1661,21 @@
       case 'todos': openTodos(); break;
       case 'todo-add': {
         var tx = document.getElementById('td-text').value.trim();
-        if (tx) { data.todos.push({ text: tx, done: false }); save(); openTodos(); }
+        var tsub = document.getElementById('td-sub');
+        if (tx) {
+          data.todos.push({ text: tx, done: false, subject: tsub ? tsub.value : '' });
+          save(); openTodos();
+        }
+        break;
+      }
+      case 'set-progress': {
+        var pk = key;
+        var cur = (data.lessons[pk] || {}).progress || '';
+        var v2 = prompt('这节课讲到哪了？（例如 第 3 章 P48）', cur);
+        if (v2 !== null && data.lessons[pk]) {
+          data.lessons[pk].progress = v2.trim();
+          save(); openDetail(pk); render(true);
+        }
         break;
       }
       case 'todo-toggle': {
@@ -1295,7 +1699,7 @@
 
       case 'tool': {
         var map = { search: openSearch, stats: openStats, pomodoro: openPomodoro, todos: openTodos, exams: openExams,
-          weektype: openWeekType, periods: openPeriods, subcolors: openSubColors, grades: openGrades, profiles: openProfiles, teachers: openTeachers, checkin: openCheckin, trend: openTrend, speak: speakTimetable, 'today-left': openTodayLeft,
+          weektype: openWeekType, periods: openPeriods, subcolors: openSubColors, grades: openGrades, profiles: openProfiles, teachers: openTeachers, checkin: openCheckin, weather: openWeather, remind: openRemind, report: openReport, calendar: openCalendar, wallpaper: openWallpaper, 'swap-log': openSwapLog, progress: openProgress, template: openTemplate, 'share-code': openShareCode, 'focus-stats': openFocusStats, 'dark-theme': openDarkTheme, trend: openTrend, speak: speakTimetable, 'today-left': openTodayLeft,
           copytext: openCopyText, backup: openBackup, theme: openTheme,
           dark: function () { S.dark = !S.dark; save(); applyTheme(); render(true); },
           guide: function () { openGuide(0); }, about: openAbout, profile: openProfile };

@@ -83,6 +83,10 @@ public class MainActivity extends Activity {
                 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1001);
         }
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1002);
+        }
     }
 
     /** 网页 → 系统：保存导出文件 */
@@ -122,6 +126,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String platform() {
             return "android";
+        }
+
+        /** 网页 → 系统：排上课提醒 */
+        @JavascriptInterface
+        public void scheduleReminders(String json) {
+            try {
+                ReminderScheduler.schedule(MainActivity.this, json);
+            } catch (Exception ignored) {
+            }
         }
 
         /** 网页 → 桌面小部件：把今天的课程推给 widget */

@@ -41,16 +41,27 @@ public class TimetableWidget extends AppWidgetProvider {
         String raw = sp.getString("payload", "");
         String title = "今日课表";
         String body = "打开青禾课程表查看";
+        String moreText = "轻点打开课程表";
         try {
             if (raw != null && raw.length() > 0) {
                 JSONObject o = new JSONObject(raw);
                 title = o.optString("title", title);
                 body = o.optString("body", body);
+                org.json.JSONArray lines = o.optJSONArray("lines");
+                if (lines != null && lines.length() > 1) {
+                    StringBuilder more = new StringBuilder();
+                    for (int i = 1; i < lines.length() && i < 4; i++) {
+                        if (more.length() > 0) more.append("\n");
+                        more.append("· ").append(lines.optString(i));
+                    }
+                    moreText = more.toString();
+                }
             }
         } catch (Exception ignored) {
         }
         rv.setTextViewText(R.id.widget_title, title);
         rv.setTextViewText(R.id.widget_body, body);
+        rv.setTextViewText(R.id.widget_more, moreText);
 
         Intent it = new Intent(context, MainActivity.class);
         PendingIntent pi = PendingIntent.getActivity(context, 0, it,
