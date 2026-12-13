@@ -86,7 +86,8 @@
   data.lessons = data.profiles[data.activeProfile || 0].lessons;
   if (!S.posterStyle || S.posterStyle === 'poster') S.posterStyle = 'sakura';
   if (!S.customStyle) S.customStyle = { layout: 'card', bg: '#fdf6f7', card: '#ffffff', head: '#a8d8e8', text: '#a8595a' };
-  var state = { view: 'today', day: 1, weekOffset: 0 };
+  var VIEWS = ['today', 'week', 'export', 'tools', 'me'];
+  var state = { view: 'today', day: 1, weekOffset: 0, navDir: '' };
 
   function load() {
     try {
@@ -149,10 +150,22 @@
   scrim.addEventListener('click', closeSheet);
 
   function openSheet(html) {
+    sheet.classList.remove('closing');
+    scrim.classList.remove('closing');
     sheet.innerHTML = '<div class="grab"></div>' + html;
     sheet.hidden = false; scrim.hidden = false; sheet.scrollTop = 0;
   }
-  function closeSheet() { sheet.hidden = true; scrim.hidden = true; }
+  function closeSheet() {
+    if (sheet.hidden) return;
+    sheet.classList.add('closing');
+    scrim.classList.add('closing');
+    setTimeout(function () {
+      sheet.hidden = true; scrim.hidden = true;
+      sheet.classList.remove('closing');
+      scrim.classList.remove('closing');
+      state.editing = null;
+    }, 200);
+  }
   var snackTimer;
   function toast(msg) {
     snack.textContent = msg; snack.hidden = false;
@@ -389,11 +402,13 @@
     var html = state.view === 'today' ? vToday() : state.view === 'week' ? vWeek() :
       state.view === 'export' ? vExport() : state.view === 'tools' ? vTools() : vMe();
     var view = document.getElementById('view');
-    view.innerHTML = '<div class="page">' + html + '</div>';
+    view.innerHTML = '<div class="page ' + (state.navDir || '') + '">' + html + '</div>';
+    state.navDir = '';
 
     Array.prototype.forEach.call(document.querySelectorAll('.nav'), function (n) {
       n.classList.toggle('on', n.getAttribute('data-go') === state.view);
     });
+    updateNavIndicator();
 
     var fab = document.getElementById('fabHost');
     if (state.view === 'today' || state.view === 'week') {
@@ -417,6 +432,23 @@
     else Poster.draw(cv, cfg);
     return cv;
   }
+  function updateNavIndicator() {
+    var el = document.getElementById('navInd');
+    if (!el) return;
+    var idx = VIEWS.indexOf(state.view);
+    if (idx < 0) idx = 0;
+    if (!el.dataset.ready) {
+      el.classList.add('no-anim');
+      el.style.transform = 'translateX(' + (idx * 100) + '%)';
+      el.dataset.ready = '1';
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { el.classList.remove('no-anim'); });
+      });
+      return;
+    }
+    el.style.transform = 'translateX(' + (idx * 100) + '%)';
+  }
+
   function drawPreview() {
     var cv = document.getElementById('posterCv');
     if (!cv) return;
@@ -988,7 +1020,12 @@
 
   document.addEventListener('click', function (e) {
     var nav = e.target.closest('[data-go]');
-    if (nav) { state.view = nav.getAttribute('data-go'); buzz(6); render(); return; }
+    if (nav) {
+      var to = nav.getAttribute('data-go');
+      var fromI = VIEWS.indexOf(state.view), toI = VIEWS.indexOf(to);
+      state.navDir = toI === fromI ? '' : (toI > fromI ? 'fwd' : 'back');
+      state.view = to; buzz(6); render(); return;
+    }
 
     var t = e.target.closest('[data-act]');
     if (!t) return;
