@@ -271,7 +271,7 @@
   }
 
   function vExport() {
-    var s = '<header class="appbar"><div class="title"><p class="eyebrow">导出与分享</p><h1>课表海报<small>四种画风 · 七种格式</small></h1></div>' +
+    var s = '<header class="appbar"><div class="title"><p class="eyebrow">导出与分享</p><h1>课表海报<small>9 种风格 · 9 种格式</small></h1></div>' +
       '<button class="iconbtn" data-act="poster-edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M14.5 4.5l5 5L9 20H4v-5L14.5 4.5z"/></svg></button></header>';
     s += '<div class="preview-wrap"><canvas id="posterCv"></canvas></div>';
     s += '<div class="chiprow" style="margin-top:12px">';
@@ -287,7 +287,7 @@
     s += '<div class="btnrow"><button class="btn tonal" data-act="exp-xlsx">Excel 表格 .xlsx</button><button class="btn tonal" data-act="exp-docx">Word 文档 .docx</button></div>';
     s += '<div class="btnrow"><button class="btn outlined" data-act="exp-html">网页 HTML</button><button class="btn outlined" data-act="exp-csv">CSV 文本</button></div>';
     s += '<div class="btnrow"><button class="btn tonal" data-act="exp-share">分享卡 · 带二维码</button></div>';
-    s += '<div class="btnrow"><button class="btn outlined" data-act="exp-doc">Word .doc（旧版）</button><button class="btn outlined" data-act="exp-print">系统打印</button></div>';
+    s += '<div class="btnrow"><button class="btn outlined" data-act="exp-doc">Word .doc</button><button class="btn outlined" data-act="exp-print">系统打印</button></div>';
     s += '<div class="section-title">数据</div>';
     s += '<div class="btnrow"><button class="btn outlined" data-act="backup">导出备份</button><button class="btn outlined" data-act="restore">导入备份</button></div>';
     s += '<p class="hint">导出的文件保存在手机「下载」目录；也可以用老师要求的 Word / Excel 交作业。</p>';
@@ -310,7 +310,11 @@
     { k: 'periods', t: '节次设置', d: '加晚自习、改上课时间', i: 'timer' },
     { k: 'subcolors', t: '科目颜色', d: '每科配一个颜色', i: 'drop' },
     { k: 'grades', t: '成绩记录', d: '记分数、算平均', i: 'chart' },
-    { k: 'profiles', t: '班级切换', d: '多张课表分开存', i: 'box' }
+    { k: 'profiles', t: '班级切换', d: '多张课表分开存', i: 'box' },
+    { k: 'checkin', t: '学习打卡', d: '连续打卡天数', i: 'flag' },
+    { k: 'trend', t: '成绩趋势', d: '看分数怎么走', i: 'chart' },
+    { k: 'speak', t: '朗读课表', d: '把今天念出来', i: 'help' },
+    { k: 'today-left', t: '还要上几节', d: '距离放学还有多久', i: 'timer' }
   ];
 
   var ICONS = {
@@ -641,6 +645,108 @@
     return cv;
   }
 
+
+  /* ---- 打卡 ---- */
+  function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function openCheckin() {
+    if (!data.checkins) data.checkins = [];
+    var today = ymd(new Date());
+    var done = data.checkins.indexOf(today) >= 0;
+    var streak = 0, d = new Date();
+    for (;;) {
+      if (data.checkins.indexOf(ymd(d)) >= 0) { streak++; d.setDate(d.getDate() - 1); } else break;
+    }
+    var total = data.checkins.length;
+    openSheet('<h2>学习打卡</h2><p class="sub">连续 ' + streak + ' 天 · 累计 ' + total + ' 天</p>' +
+      '<div style="text-align:center;padding:28px 0"><div style="font-size:64px;font-weight:700;letter-spacing:-.03em">' + streak + '</div>' +
+      '<div style="font-size:13px;color:var(--md-on-surface-variant)">连续打卡天数</div></div>' +
+      '<div class="btnrow"><button class="btn ' + (done ? 'tonal' : 'filled') + '" data-act="checkin-do">' +
+      (done ? '今天已经打过卡了' : '今天打卡') + '</button></div>' +
+      '<div class="btnrow"><button class="btn text" data-act="close">关闭</button></div>');
+  }
+
+  /* ---- 成绩趋势 ---- */
+  function openTrend() {
+    openSheet('<h2>成绩趋势</h2><p class="sub">按时间看每次考试的折算分</p>' +
+      '<div class="preview-wrap" style="margin-top:12px"><canvas id="trendCv"></canvas></div>' +
+      '<div class="btnrow"><button class="btn text" data-act="close">关闭</button></div>');
+    requestAnimationFrame(function () {
+      var cv = document.getElementById('trendCv');
+      if (!cv) return;
+      var g = data.grades.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+      var W2 = 900, H2 = 460;
+      cv.width = W2; cv.height = H2;
+      var c = cv.getContext('2d');
+      c.fillStyle = '#fff'; c.fillRect(0, 0, W2, H2);
+      c.strokeStyle = '#e8ebf2'; c.lineWidth = 2;
+      for (var i = 0; i <= 4; i++) {
+        var y = 40 + i * (H2 - 100) / 4;
+        c.beginPath(); c.moveTo(60, y); c.lineTo(W2 - 30, y); c.stroke();
+        c.fillStyle = '#9aa3b2'; c.font = '20px "PingFang SC",sans-serif'; c.textAlign = 'left';
+        c.fillText(String(100 - i * 25), 12, y + 7);
+      }
+      if (g.length < 2) {
+        c.fillStyle = '#9aa3b2'; c.font = '24px "PingFang SC",sans-serif'; c.textAlign = 'center';
+        c.fillText('至少记录两次成绩才能画趋势', W2 / 2, H2 / 2);
+        return;
+      }
+      var step = (W2 - 110) / (g.length - 1);
+      c.beginPath();
+      g.forEach(function (x, i) {
+        var v = Math.max(0, Math.min(100, x.score / (x.full || 100) * 100));
+        var px = 70 + i * step, py = 40 + (100 - v) / 100 * (H2 - 100);
+        if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+      });
+      c.strokeStyle = '#2d6cf6'; c.lineWidth = 5; c.lineJoin = 'round'; c.stroke();
+      g.forEach(function (x, i) {
+        var v = Math.max(0, Math.min(100, x.score / (x.full || 100) * 100));
+        var px = 70 + i * step, py = 40 + (100 - v) / 100 * (H2 - 100);
+        c.beginPath(); c.arc(px, py, 9, 0, Math.PI * 2);
+        c.fillStyle = '#2d6cf6'; c.fill();
+        c.fillStyle = '#17203a'; c.font = '22px "PingFang SC",sans-serif'; c.textAlign = 'center';
+        c.fillText(Math.round(v), px, py - 20);
+      });
+    });
+  }
+
+  /* ---- 朗读 ---- */
+  function speakTimetable() {
+    if (!('speechSynthesis' in window)) { toast('这台手机不支持朗读'); return; }
+    var txt = '第 ' + weekNo() + ' 周，' + DAYN[state.day] + '。';
+    var rows = shareRows();
+    if (!rows.length) txt += '今天没有课。';
+    else {
+      rows.forEach(function (r) { txt += r.slot + '，' + r.name + '，' + r.time + '。'; });
+    }
+    try {
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(txt);
+      u.lang = 'zh-CN'; u.rate = 0.95;
+      speechSynthesis.speak(u);
+      toast('开始朗读今天的课表');
+    } catch (e) { toast('朗读失败'); }
+  }
+
+  /* ---- 今天还要上几节 ---- */
+  function openTodayLeft() {
+    var real = isReal(state.day);
+    var m = nowMin(), left = 0, rest = 0;
+    PERIODS.forEach(function (p) {
+      if (hm(p.end) > m) {
+        var l = data.lessons[state.day + '-' + p.id];
+        if (l && !weekFiltered(l)) { left++; rest += hm(p.end) - Math.max(m, hm(p.start)); }
+      }
+    });
+    var lastEnd = PERIODS.length ? PERIODS[PERIODS.length - 1].end : '—';
+    openSheet('<h2>还要上几节</h2><p class="sub">' + DAYN[state.day] + ' · ' + (real ? '今天' : '选中这天') + '</p>' +
+      '<div class="stat" style="margin-top:16px">' +
+      '<div><b>' + left + '</b><span>还剩几节</span></div>' +
+      '<div><b>' + Math.floor(rest / 60) + 'h' + (rest % 60) + 'm</b><span>上课时间</span></div>' +
+      '<div><b>' + lastEnd + '</b><span>最后一节</span></div></div>' +
+      '<div class="btnrow"><button class="btn text" data-act="close">知道了</button></div>');
+  }
+
+
   function openCustomStyle() {
     var cs = S.customStyle;
     var layouts = [['card', '手绘卡片'], ['table', '表格'], ['minimal', '极简'], ['elegant', '高级']];
@@ -859,6 +965,11 @@
       case 'close': closeSheet(); break;
       case 'move-start': state.moving = key; closeSheet(); render(); toast('点一个格子放下'); break;
       case 'move-cancel': state.moving = null; render(); break;
+      case 'checkin-do':
+        if (!data.checkins) data.checkins = [];
+        if (data.checkins.indexOf(ymd(new Date())) < 0) { data.checkins.push(ymd(new Date())); save(); }
+        openCheckin(); toast('打卡成功');
+        break;
       case 'per-add':
         S.periods.push({ id: 'p' + Date.now(), label: String(S.periods.length), full: '第 ' + S.periods.length + ' 节', start: '19:00', end: '19:45' });
         save(); openPeriods(); break;
@@ -1082,7 +1193,7 @@
 
       case 'tool': {
         var map = { search: openSearch, stats: openStats, pomodoro: openPomodoro, todos: openTodos, exams: openExams,
-          weektype: openWeekType, periods: openPeriods, subcolors: openSubColors, grades: openGrades, profiles: openProfiles,
+          weektype: openWeekType, periods: openPeriods, subcolors: openSubColors, grades: openGrades, profiles: openProfiles, checkin: openCheckin, trend: openTrend, speak: speakTimetable, 'today-left': openTodayLeft,
           copytext: openCopyText, backup: openBackup, theme: openTheme,
           dark: function () { S.dark = !S.dark; save(); applyTheme(); render(true); },
           guide: function () { openGuide(0); }, about: openAbout, profile: openProfile };
@@ -1105,6 +1216,14 @@
 
   /* ---------------- 启动 ---------------- */
   function boot() {
+    try { bootInner(); }
+    catch (err) {
+      if (window.__qhShowError) window.__qhShowError('boot: ' + (err && err.message) + '\n' + String((err && err.stack) || '').split('\n').slice(0, 4).join('\n'));
+      else throw err;
+    }
+  }
+
+  function bootInner() {
     applyTheme();
     var w = new Date().getDay(), off = todayOffset();
     if (w === 0) { state.weekOffset = off + 1; state.day = 1; }
@@ -1118,7 +1237,7 @@
       splash.classList.add('hide');
       setTimeout(function () {
         splash.remove();
-        if (!S.guided) openGuide(true);
+        if (!S.guided) openGuide(0);
       }, 520);
     }, 1050);
 

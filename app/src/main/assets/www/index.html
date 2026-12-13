@@ -10,6 +10,35 @@
 <title>青禾课程表</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
+<script>
+/* 启动诊断：任何脚本错误都直接显示在屏幕上，而不是白屏 */
+(function () {
+  var shown = false;
+  function show(msg) {
+    if (shown) return;
+    shown = true;
+    try {
+      var b = document.createElement('div');
+      b.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#fff;color:#8b1d1d;padding:20px;font:12px/1.7 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow:auto';
+      b.textContent = '启动失败\n\n' + msg + '\n\n把这段文字发给开发者即可定位。';
+      (document.body || document.documentElement).appendChild(b);
+    } catch (e) {}
+  }
+  window.__qhShowError = show;
+  window.addEventListener('error', function (e) {
+    var f = e && e.filename ? e.filename.split('/').pop() : '';
+    show((e && e.message ? e.message : '未知错误') + '\n' + f + ':' + (e && e.lineno ? e.lineno : '?'));
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason;
+    show('Promise 未处理：' + (r && r.message ? r.message : r));
+  });
+  setTimeout(function () {
+    var v = document.getElementById('view');
+    if (v && v.innerHTML.trim().length < 20) show('页面脚本没有跑起来（#view 为空）。');
+  }, 3500);
+})();
+</script>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>

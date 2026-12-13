@@ -88,20 +88,15 @@
 
   function cloud(ctx, cx, cy, w, h, color) {
     ctx.fillStyle = color;
-    ctx.beginPath();
-    var n = 7;
-    for (var i = 0; i < n; i++) {
-      var a = (i / n) * Math.PI * 2;
-      var rx = w / 2 * (0.78 + 0.22 * Math.cos(a * 2));
-      var ry = h / 2 * (0.9 + 0.1 * Math.sin(a * 3));
-      var px = cx + Math.cos(a) * rx * 0.86;
-      var py = cy + Math.sin(a) * ry * 0.86;
-      var r = Math.min(rx, ry) * (0.34 + 0.12 * ((i * 37) % 3) / 3);
-      ctx.moveTo(px + r, py);
-      ctx.arc(px, py, r, 0, Math.PI * 2);
-    }
-    ctx.rect(cx - w * 0.38, cy - h * 0.1, w * 0.76, h * 0.42);
+    var r = h * 0.4;
+    rr(ctx, cx - w * 0.44, cy - r * 0.5, w * 0.88, r * 1.55, r * 0.7);
     ctx.fill();
+    var bumps = [[-0.27, 0.05, 0.82], [-0.05, -0.4, 1.0], [0.2, -0.18, 0.86], [0.36, 0.14, 0.62]];
+    for (var i = 0; i < bumps.length; i++) {
+      ctx.beginPath();
+      ctx.arc(cx + w * bumps[i][0], cy + h * bumps[i][1], r * bumps[i][2], 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   function drawClock(ctx, x, y, r, th) {
@@ -301,7 +296,7 @@
     ctx.font = '700 96px "PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    spaced(ctx, cfg.title || '课 程 表', cx, cy + 2, 26);
+    spaced(ctx, cfg.title || '课 程 表', cx, cy + 4, 10);
 
     // 表格
     var left = 150, top = 300, right = 1450, bottom = 1020;
