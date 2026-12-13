@@ -1,12 +1,20 @@
 package com.qinghe.timetable;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.ContentValues;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -16,10 +24,15 @@ import android.webkit.WebViewClient;
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewClientCompat;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+
 /**
- * 课程表 App：用 WebView 加载打包在 assets/www 里的本地页面。
+ * 青禾课程表：WebView 加载 assets/www 里的本地页面。
  * 通过 WebViewAssetLoader 以 https://appassets.androidplatform.net 提供资源，
- * 这样 localStorage / 剪贴板等按安全上下文处理，数据能稳定存在手机上。
+ * 这样 localStorage 等按安全上下文处理，数据能稳定存在手机上。
+ * 另外提供一个桥，让网页把导出的 PNG / PDF / Word 存到手机「下载」目录。
  */
 public class MainActivity extends Activity {
 
@@ -28,7 +41,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
         styleSystemBars();
 
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
@@ -36,7 +48,7 @@ public class MainActivity extends Activity {
                 .build();
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#F2F6FB"));
+        web.setBackgroundColor(Color.parseColor("#F8F9FD"));
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -50,6 +62,8 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(false);
         s.setMediaPlaybackRequiresUserGesture(true);
 
+        web.addJavascriptInterface(new Bridge(), "AndroidBridge");
+
         web.setWebViewClient(new WebViewClientCompat() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -58,19 +72,63 @@ public class MainActivity extends Activity {
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                // 本地资源留在 WebView 里，外部链接不跳转
                 return !"appassets.androidplatform.net".equals(request.getUrl().getHost());
             }
         });
 
         setContentView(web);
         web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html");
+
+        if (Build.VERSION.SDK_INT < 29
+                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1001);
+        }
+    }
+
+    /** 网页 → 系统：保存导出文件 */
+    public class Bridge {
+        @JavascriptInterface
+        public String saveFile(String name, String mime, String base64) {
+            try {
+                byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                    v.put(MediaStore.Downloads.MIME_TYPE, mime);
+                    v.put(MediaStore.Downloads.IS_PENDING, 1);
+                    Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    if (uri == null) return "无法创建文件";
+                    OutputStream os = getContentResolver().openOutputStream(uri);
+                    if (os == null) return "无法写入";
+                    os.write(bytes);
+                    os.close();
+                    v.clear();
+                    v.put(MediaStore.Downloads.IS_PENDING, 0);
+                    getContentResolver().update(uri, v, null, null);
+                    return "ok";
+                }
+                File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                if (!dir.exists() && !dir.mkdirs()) return "无法创建下载目录";
+                File f = new File(dir, name);
+                FileOutputStream fos = new FileOutputStream(f);
+                fos.write(bytes);
+                fos.close();
+                return "ok";
+            } catch (Exception e) {
+                return String.valueOf(e.getMessage());
+            }
+        }
+
+        @JavascriptInterface
+        public String platform() {
+            return "android";
+        }
     }
 
     private void styleSystemBars() {
         Window w = getWindow();
-        w.setStatusBarColor(Color.parseColor("#F2F6FB"));
-        w.setNavigationBarColor(Color.parseColor("#FFFFFF"));
+        w.setStatusBarColor(Color.parseColor("#F8F9FD"));
+        w.setNavigationBarColor(Color.parseColor("#F8F9FD"));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             View decor = w.getDecorView();
             decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);

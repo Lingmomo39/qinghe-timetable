@@ -3,179 +3,61 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f2f6fb" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0f1420" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f8f9fd">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="课程表">
-<title>课程表 · 青禾中学</title>
+<title>青禾课程表</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<style>
-  :root{
-    --bg:#f2f6fb; --surface:#ffffff; --surface2:#f8fafd; --text:#17203a; --muted:#5a6884;
-    --line:#e3eaf3; --primary:#2d6cf6; --primary-soft:#e8f0ff; --accent:#12a08a;
-    --r-sm:10px; --r-md:14px; --r-lg:20px; --r-pill:999px;
-    --font:"PingFang SC","HarmonyOS Sans SC","MiSans","Microsoft YaHei",system-ui,sans-serif;
-    --safe-b:env(safe-area-inset-bottom,0px);
-    --safe-t:env(safe-area-inset-top,0px);
-  }
-  @media (prefers-color-scheme: dark){
-    :root{
-      --bg:#0f1420; --surface:#1a2135; --surface2:#161c2c; --text:#eef2fa; --muted:#9aa7c0;
-      --line:#2a3350; --primary:#6f9bff; --primary-soft:#1e2b4d; --accent:#3fc4ac;
-    }
-    body{ background:#0f1420; }
-  }
-  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body{ margin:0; height:100%; }
-  body{
-    font-family:var(--font); background:var(--bg); color:var(--text);
-    font-size:15px; line-height:1.5; -webkit-font-smoothing:antialiased;
-    overscroll-behavior-y:none;
-  }
-  button{ font-family:inherit; font-size:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; text-align:left; }
-  input,select,textarea{ font-family:inherit; font-size:16px; color:var(--text); background:var(--surface2); border:1px solid var(--line); border-radius:var(--r-md); padding:11px 12px; width:100%; }
-  input:focus,select:focus,textarea:focus{ outline:2px solid var(--primary); outline-offset:-1px; border-color:transparent; }
-  :focus-visible{ outline:2px solid var(--primary); outline-offset:2px; }
-
-  #app{ display:flex; flex-direction:column; min-height:100dvh; }
-  #view{ flex:1; padding:0 20px calc(84px + var(--safe-b)); }
-
-  /* 顶栏 */
-  .appbar{ display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:calc(var(--safe-t) + 14px) 0 0; }
-  .eyebrow{ margin:0; font-size:12px; color:var(--muted); letter-spacing:.03em; }
-  .appbar h1{ margin:4px 0 0; font-size:26px; line-height:1.15; letter-spacing:-.02em; font-weight:700; }
-  .appbar h1 small{ display:block; font-size:13px; font-weight:500; color:var(--muted); letter-spacing:0; margin-top:6px; }
-  .iconbtn{ width:44px; height:44px; flex:0 0 44px; border-radius:var(--r-pill); border:1px solid var(--line); background:var(--surface); display:grid; place-items:center; }
-  .iconbtn svg{ width:20px; height:20px; }
-
-  /* 日期条 */
-  .days{ display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-top:20px; }
-  .day{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
-        min-height:66px; border-radius:var(--r-md); background:var(--surface); border:1px solid var(--line); }
-  .day b{ font-size:15px; font-weight:600; }
-  .day span{ font-size:12px; color:var(--muted); }
-  .day.is-on{ background:var(--primary); border-color:var(--primary); box-shadow:0 6px 16px rgba(45,108,246,.28); }
-  .day.is-on b,.day.is-on span{ color:#fff; }
-
-  /* 下一节 */
-  .next{ display:flex; align-items:center; gap:12px; margin-top:16px; padding:12px 16px;
-         background:color-mix(in oklab, var(--accent) 12%, var(--surface)); border:1px solid color-mix(in oklab, var(--accent) 28%, var(--line)); border-radius:var(--r-md); }
-  .next .dot{ width:8px; height:8px; border-radius:50%; background:var(--accent); flex:0 0 8px; }
-  .next p{ margin:0; font-size:13px; color:color-mix(in oklab, var(--accent) 70%, var(--text)); }
-  .next b{ font-weight:600; }
-
-  /* 课程行 */
-  .list{ margin-top:14px; display:flex; flex-direction:column; gap:10px; }
-  .row{ display:grid; grid-template-columns:52px 1fr; gap:12px; align-items:stretch; }
-  .slot{ text-align:center; padding-top:12px; }
-  .slot b{ display:block; font-size:13px; font-weight:600; }
-  .slot span{ display:block; font-size:11px; color:var(--muted); margin-top:2px; }
-  .card{ position:relative; display:flex; align-items:center; justify-content:space-between; gap:10px;
-         width:100%; min-height:74px; padding:13px 16px 13px 18px; overflow:hidden;
-         background:var(--surface); border:1px solid var(--line); border-radius:var(--r-md); }
-  .card::before{ content:""; position:absolute; left:0; top:12px; bottom:12px; width:4px; border-radius:0 4px 4px 0; background:var(--sub-ink,#9aa7c0); }
-  .c-main{ min-width:0; }
-  .c-name{ font-size:17px; font-weight:600; letter-spacing:-.01em; display:flex; align-items:center; gap:8px; }
-  .c-meta{ font-size:13px; color:var(--muted); margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .c-room{ font-size:12px; color:var(--muted); background:var(--surface2); border:1px solid var(--line);
-           border-radius:var(--r-pill); padding:5px 10px; white-space:nowrap; flex-shrink:0; }
-  .tag{ font-size:11px; font-weight:600; color:var(--primary); background:var(--primary-soft); border-radius:var(--r-pill); padding:3px 8px; }
-  .card.is-now{ border-color:color-mix(in oklab, var(--primary) 40%, var(--line)); box-shadow:0 1px 2px rgba(23,32,58,.04),0 8px 20px rgba(23,32,58,.06); }
-  .card.is-done{ background:var(--surface2); }
-  .card.is-done .c-name{ color:var(--muted); }
-  .card.is-empty{ color:var(--muted); font-size:14px; justify-content:center; border-style:dashed; background:transparent; }
-
-  .break{ display:flex; align-items:center; gap:12px; padding:2px 0; }
-  .break span{ font-size:12px; color:var(--muted); white-space:nowrap; }
-  .break i{ flex:1; height:1px; background:var(--line); display:block; }
-
-  /* 全周网格 */
-  .grid{ display:grid; grid-template-columns:32px repeat(5,1fr); gap:6px; margin-top:16px; }
-  .hd{ font-size:11px; text-align:center; color:var(--muted); padding-bottom:2px; }
-  .hd b{ display:block; font-size:13px; color:var(--text); font-weight:600; }
-  .hd.is-today b{ color:var(--primary); }
-  .slotno{ display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:10px; color:var(--muted); }
-  .slotno b{ font-size:12px; color:var(--text); font-weight:600; }
-  .cell{ min-height:56px; border-radius:var(--r-sm); padding:6px 2px; display:flex; flex-direction:column;
-         align-items:center; justify-content:center; gap:1px; text-align:center;
-         background:var(--sub-bg,#eef1f7); color:var(--sub-ink,#54607a); border:1px solid transparent; }
-  .cell b{ font-size:12px; font-weight:600; letter-spacing:-.02em; line-height:1.2; }
-  .cell span{ font-size:10px; opacity:.85; }
-  .cell.is-now{ box-shadow:inset 0 0 0 2px var(--primary); }
-  .cell.is-empty{ background:transparent; border:1px dashed var(--line); }
-
-  @media (prefers-color-scheme: dark){
-    .cell{ background:var(--sub-bgd,#1c2230); color:var(--sub-inkd,#98a5bc); }
-    .card::before{ background:var(--sub-inkd,#9aa7c0); }
-    .tag{ color:#a9c4ff; }
-  }
-
-  /* 设置 */
-  .group{ margin-top:20px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r-md); overflow:hidden; }
-  .field{ display:flex; align-items:center; gap:12px; padding:12px 16px; min-height:56px; }
-  .field + .field{ border-top:1px solid var(--line); }
-  .field label{ flex:0 0 76px; font-size:14px; color:var(--muted); }
-  .field input,.field select{ padding:9px 10px; font-size:15px; }
-  .h3{ margin:24px 0 10px; font-size:14px; font-weight:600; }
-  .btnrow{ display:flex; gap:10px; margin-top:12px; }
-  .btn{ flex:1; min-height:48px; border-radius:var(--r-md); border:1px solid var(--line); background:var(--surface);
-        display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:500; }
-  .btn.primary{ background:var(--primary); border-color:var(--primary); color:#fff; font-weight:600; }
-  .btn.danger{ color:#c2410c; border-color:color-mix(in oklab,#c2410c 30%,var(--line)); }
-  .hint{ font-size:12px; color:var(--muted); margin:8px 0 0; line-height:1.6; }
-  textarea{ min-height:96px; resize:vertical; font-size:13px; }
-
-  /* 底部导航 */
-  .tabbar{ position:fixed; left:0; right:0; bottom:0; z-index:20; display:grid; grid-template-columns:repeat(3,1fr);
-           background:color-mix(in oklab, var(--surface) 92%, transparent); backdrop-filter:blur(12px);
-           border-top:1px solid var(--line); padding:8px 0 calc(8px + var(--safe-b)); }
-  .tab{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
-        min-height:52px; color:var(--muted); font-size:11px; }
-  .tab svg{ width:22px; height:22px; }
-  .tab.is-on{ color:var(--primary); font-weight:600; }
-
-  /* 弹层 */
-  .scrim{ position:fixed; inset:0; z-index:30; background:rgba(10,16,28,.42); }
-  .sheet{ position:fixed; left:0; right:0; bottom:0; z-index:40; background:var(--surface);
-          border-radius:24px 24px 0 0; padding:10px 20px calc(20px + var(--safe-b));
-          max-height:86dvh; overflow-y:auto; box-shadow:0 -12px 40px rgba(10,16,28,.22);
-          animation:sheetIn .22s cubic-bezier(.2,.8,.2,1); }
-  @keyframes sheetIn{ from{ transform:translateY(26px); opacity:.5; } to{ transform:none; opacity:1; } }
-  @media (prefers-reduced-motion: reduce){ .sheet{ animation:none; } }
-  .grab{ width:38px; height:4px; border-radius:2px; background:var(--line); margin:0 auto 12px; }
-  .sheet h2{ margin:0; font-size:21px; font-weight:700; letter-spacing:-.01em; }
-  .sheet .sub{ margin:6px 0 0; font-size:13px; color:var(--muted); }
-  .kv{ margin:16px 0 0; display:flex; flex-direction:column; gap:10px; }
-  .kv div{ display:flex; gap:12px; font-size:14px; }
-  .kv dt{ flex:0 0 64px; color:var(--muted); }
-  .kv dd{ margin:0; flex:1; }
-  .form{ margin-top:6px; display:flex; flex-direction:column; gap:10px; }
-  .form .line{ display:flex; gap:10px; }
-  .form .line > *{ flex:1; }
-  .flabel{ font-size:12px; color:var(--muted); margin-bottom:5px; display:block; }
-  .empty{ text-align:center; color:var(--muted); font-size:14px; padding:40px 0; }
-</style>
+<link rel="stylesheet" href="app.css">
 </head>
 <body>
-<div id="app">
-  <div id="view"></div>
-  <nav class="tabbar" id="tabbar">
-    <button class="tab is-on" data-go="today">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
-      今日
-    </button>
-    <button class="tab" data-go="week">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M9 9v12M15 9v12"/></svg>
-      全周
-    </button>
-    <button class="tab" data-go="settings">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.06A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.06A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6 1.7 1.7 0 0 0 10 3.05V3a2 2 0 1 1 4 0v.06A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.06A1.7 1.7 0 0 0 20.95 10H21a2 2 0 1 1 0 4h-.06a1.7 1.7 0 0 0-1.54 1Z"/></svg>
-      设置
-    </button>
-  </nav>
-</div>
-<script src="app.js"></script>
+  <!-- 一次性启动页 -->
+  <div class="splash" id="splash">
+    <div class="splash-inner">
+      <div class="splash-logo">
+        <div class="grid3"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <h1>青禾课程表</h1>
+      <p>MONET · MATERIAL 3</p>
+    </div>
+  </div>
+
+  <div id="app">
+    <div id="view" class="view"></div>
+    <div id="fabHost"></div>
+    <nav class="navbar" id="navbar">
+      <button class="nav on" data-go="today">
+        <span class="pill"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+        今日
+      </button>
+      <button class="nav" data-go="week">
+        <span class="pill"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M9 9v12M15 9v12"/></svg>
+        全周
+      </button>
+      <button class="nav" data-go="export">
+        <span class="pill"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>
+        导出
+      </button>
+      <button class="nav" data-go="tools">
+        <span class="pill"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        工具
+      </button>
+      <button class="nav" data-go="me">
+        <span class="pill"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+        我的
+      </button>
+    </nav>
+  </div>
+
+  <script src="monet.js"></script>
+  <script src="poster.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
