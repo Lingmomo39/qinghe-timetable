@@ -2,6 +2,20 @@
   'use strict';
 
   var LS = 'qh-timetable-v3';
+  var APP_VERSION = '3.1';
+  var REPO = 'Lingmomo39/qinghe-timetable';
+  var LOCAL_QUOTES = [
+    '今日事，今日毕。', '不积跬步，无以至千里。', '业精于勤，荒于嬉。', '读书破万卷，下笔如有神。',
+    '少壮不努力，老大徒伤悲。', '锲而不舍，金石可镂。', '学而不思则罔，思而不学则殆。',
+    '千里之行，始于足下。', '静以修身，俭以养德。', '一寸光阴一寸金。', '书山有路勤为径。',
+    '宝剑锋从磨砺出，梅花香自苦寒来。', '知之者不如好之者，好之者不如乐之者。',
+    '天行健，君子以自强不息。', '会当凌绝顶，一览众山小。', '长风破浪会有时。',
+    '路漫漫其修远兮，吾将上下而求索。', '博观而约取，厚积而薄发。', '不驰于空想，不骛于虚声。',
+    '把简单的事做好，就是不简单。', '慢一点，稳一点，远一点。', '今天多学一点，明天少慌一点。',
+    '认真的人改变自己，坚持的人改变命运。', '早起的空气是甜的。', '把不会的题变成会做的题。',
+    '别急，先把这一页看完。', '努力不是为了感动谁。', '课间十分钟也值得抬头看看天。',
+    '你现在的努力，是未来的底气。', '做题要慢，检查要细。', '背下来的东西才是自己的。'
+  ];
 
   var SUBJECTS = {
     chinese: { name: '语文', short: '语文', c: '#a03a16' },
@@ -88,6 +102,8 @@
   if (S.remindOn === undefined) S.remindOn = false;
   if (!S.remindMin) S.remindMin = 5;
   if (!S.darkSeed) S.darkSeed = '#7a8fd8';
+  if (S.autoUpdate === undefined) S.autoUpdate = true;
+  if (!S.quote) S.quote = { text: LOCAL_QUOTES[0], from: '', at: 0 };
   if (!S.periods) S.periods = JSON.parse(JSON.stringify(PERIODS));
   else PERIODS = S.periods;
   data.lessons = data.profiles[data.activeProfile || 0].lessons;
@@ -348,7 +364,8 @@
     { k: 'calendar', t: '学期日历', d: '考试和假期标记', i: 'cal' },
     { k: 'wallpaper', t: '课表壁纸', d: '设成手机壁纸', i: 'drop' },
     { k: 'focus-stats', t: '学习时长', d: '专注记录统计', i: 'timer' },
-    { k: 'dark-theme', t: '深色主题', d: '三套深色配色', i: 'moon' }
+    { k: 'dark-theme', t: '深色主题', d: '五套深色配色', i: 'moon' },
+    { k: 'check-update', t: '检查更新', d: '看看有没有新版本', i: 'info' }
   ];
 
   var ICONS = {
@@ -372,7 +389,7 @@
   };
 
   function vTools() {
-    var s = '<header class="appbar"><div class="title"><p class="eyebrow">工具箱</p><h1>32 个工具<small>全在本机跑，不联网</small></h1></div></header>';
+    var s = '<header class="appbar"><div class="title"><p class="eyebrow">工具箱</p><h1>33 个工具<small>全在本机跑，不联网</small></h1></div></header>';
     s += '<div class="hero-pill"><div class="menu"><div><span></span><span></span><span></span></div></div>' +
       '<div><b>课程表工具</b><em><i></i>本机 · 离线可用</em></div></div>';
     s += '<div class="tools">';
@@ -421,7 +438,7 @@
     var html = state.view === 'today' ? vToday() : state.view === 'week' ? vWeek() :
       state.view === 'export' ? vExport() : state.view === 'tools' ? vTools() : vMe();
     var view = document.getElementById('view');
-    view.innerHTML = '<div class="page ' + (state.navDir || '') + '">' + html + '</div>';
+    view.innerHTML = '<div class="page ' + (state.navDir || '') + '">' + quoteBar() + html + '</div>';
     state.navDir = '';
 
     Array.prototype.forEach.call(document.querySelectorAll('.nav'), function (n) {
@@ -1116,6 +1133,147 @@
   }
 
 
+
+  /* ---- 语录 ---- */
+  function quoteBar() {
+    var q = S.quote || { text: LOCAL_QUOTES[0], from: '' };
+    return '<button class="quote" data-act="quote-refresh"><span>' + esc(q.text) + '</span>' +
+      (q.from ? '<em>— ' + esc(q.from) + '</em>' : '') +
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>';
+  }
+  function loadQuote(force) {
+    var q = S.quote;
+    if (!force && q && q.at && Date.now() - q.at < 3600 * 1000) return;
+    fetch('https://v1.hitokoto.cn/?c=d&c=i&c=k&encode=json')
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.hitokoto) throw new Error('empty');
+        S.quote = { text: d.hitokoto, from: (d.from || '').slice(0, 12), at: Date.now() };
+        save(); refreshQuoteDom();
+      })
+      .catch(function () {
+        var pick = LOCAL_QUOTES[Math.floor(Math.random() * LOCAL_QUOTES.length)];
+        S.quote = { text: pick, from: '青禾', at: Date.now() };
+        save(); refreshQuoteDom();
+      });
+  }
+  function refreshQuoteDom() {
+    var el = document.querySelector('.quote');
+    if (el && el.parentNode) el.parentNode.outerHTML = quoteBar().replace('<button class="quote"', '<button class="quote"');
+    else render(true);
+  }
+
+  /* ---- 联网：原生桥优先 ---- */
+  function httpGet(url) {
+    if (window.AndroidBridge && window.AndroidBridge.httpGet) {
+      try { return window.AndroidBridge.httpGet(url); } catch (e) { return ''; }
+    }
+    return null;
+  }
+
+  /* ---- 天气（国内 vvhan，失败回退 open-meteo） ---- */
+  function loadWeather() {
+    var box = document.getElementById('w-body');
+    if (box) box.innerHTML = '<p class="hint">正在获取…</p>';
+    var city = ((document.getElementById('w-city') || {}).value || S.city || '北京').trim();
+
+    var raw = httpGet('https://api.vvhan.com/api/weather?city=' + encodeURIComponent(city));
+    if (raw) {
+      try {
+        var j = JSON.parse(raw);
+        if (j && j.success && j.data) {
+          var d = j.data;
+          S.city = city;
+          S.weather = { src: 'vvhan', city: j.city || city, now: d.type, low: d.low, high: d.high, tip: d.tip || d.air_tips || '', air: d.air_level || '', at: Date.now() };
+          save(); renderWeatherVvhan(S.weather);
+          return;
+        }
+      } catch (e) {}
+    }
+    // 回退：open-meteo（浏览器里也能跑）
+    fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(city) + '&count=1&language=zh&format=json')
+      .then(function (r) { return r.json(); })
+      .then(function (g) {
+        if (!g.results || !g.results.length) throw new Error('没找到这个城市');
+        var loc = g.results[0];
+        return fetch('https://api.open-meteo.com/v1/forecast?latitude=' + loc.latitude + '&longitude=' + loc.longitude +
+          '&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=3')
+          .then(function (r2) { return r2.json(); })
+          .then(function (w) {
+            S.city = city;
+            S.weather = { src: 'open-meteo', at: Date.now(), cur: w.current, daily: w.daily, name: loc.name };
+            save(); renderWeather(S.weather);
+          });
+      })
+      .catch(function (e) {
+        var b2 = document.getElementById('w-body');
+        if (b2) b2.innerHTML = '<p class="hint">获取失败（' + (e.message || '网络不通') + '）。天气需要网络，其他功能都可以离线用。</p>';
+      });
+  }
+  function renderWeatherVvhan(w) {
+    var box = document.getElementById('w-body');
+    if (!box) return;
+    box.innerHTML =
+      '<div style="display:flex;align-items:center;gap:18px">' +
+      '<div style="font-size:44px">' + weatherIcon(w.now) + '</div>' +
+      '<div><div style="font-size:30px;font-weight:700">' + esc(w.now) + '</div>' +
+      '<div style="font-size:13px;color:var(--md-on-surface-variant)">' + esc(w.city) + ' · ' + esc(w.low) + '° ~ ' + esc(w.high) + '°' +
+      (w.air ? ' · 空气 ' + esc(w.air) : '') + '</div></div></div>' +
+      (w.tip ? '<p class="hint" style="margin-top:14px">' + esc(w.tip) + '</p>' : '') +
+      '<p class="hint">数据来自 vvhan 天气接口，只在点获取时联网。</p>';
+  }
+  function weatherIcon(t) {
+    t = t || '';
+    if (t.indexOf('雷') >= 0) return '⛈';
+    if (t.indexOf('雪') >= 0) return '❄️';
+    if (t.indexOf('雨') >= 0) return '🌧';
+    if (t.indexOf('阴') >= 0) return '☁️';
+    if (t.indexOf('云') >= 0) return '⛅';
+    if (t.indexOf('雾') >= 0 || t.indexOf('霾') >= 0) return '🌫';
+    return '☀️';
+  }
+
+  /* ---- 检查更新 ---- */
+  function cmpVersion(a, b) {
+    var pa = String(a).replace(/^v/, '').split('.').map(Number);
+    var pb = String(b).replace(/^v/, '').split('.').map(Number);
+    for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
+      var x = pa[i] || 0, y = pb[i] || 0;
+      if (x > y) return 1;
+      if (x < y) return -1;
+    }
+    return 0;
+  }
+  function checkUpdate(silent) {
+    if (!S.autoUpdate && silent) return;
+    fetch('https://api.github.com/repos/' + REPO + '/releases/latest', { headers: { 'Accept': 'application/vnd.github+json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.tag_name) throw new Error('无数据');
+        S.lastTag = d.tag_name; save();
+        var apk = (d.assets || []).filter(function (a) { return /\.apk$/.test(a.name); })[0];
+        if (!apk) return;
+        // 用资源文件名的构建号对比
+        var mNum = /(\d+)\.apk$/.exec(apk.name);
+        var build = mNum ? +mNum[1] : 0;
+        if (S.buildNo === undefined) { S.buildNo = build; save(); if (!silent) toast('已是最新版本（' + APP_VERSION + '）'); return; }
+        if (build > S.buildNo) {
+          S.buildNo = build; save();
+          showUpdate(d, apk);
+        } else if (!silent) {
+          toast('已是最新版本（' + APP_VERSION + '）');
+        }
+      })
+      .catch(function () { if (!silent) toast('检查更新失败，可能没网'); });
+  }
+  function showUpdate(rel, apk) {
+    openSheet('<h2>发现新版本</h2><p class="sub">' + esc(rel.tag_name) + ' · ' + esc(rel.name || '') + '</p>' +
+      '<p class="hint" style="margin-top:12px">' + esc((rel.body || '').slice(0, 220)) + '</p>' +
+      '<div class="btnrow"><button class="btn filled" data-act="download-update" data-v="' + esc(apk.browser_download_url) + '">下载安装</button>' +
+      '<button class="btn tonal" data-act="close">稍后</button></div>');
+  }
+
+
   function openCustomStyle() {
     var cs = S.customStyle;
     var layouts = [['card', '手绘卡片'], ['table', '表格'], ['minimal', '极简'], ['elegant', '高级']];
@@ -1267,7 +1425,8 @@
   }
 
   function openAbout() {
-    openSheet('<h2>关于青禾课程表</h2><p class="sub">v2.0 工具箱版</p>' +
+    openSheet('<h2>关于青禾课程表</h2><p class="sub">v' + APP_VERSION + ' · 工具箱版</p>' +
+      '<label class="switchrow"><input type="checkbox" data-act="toggle-autoupdate"' + (S.autoUpdate ? ' checked' : '') + '><span>打开时自动检查更新</span></label>' +
       '<div class="section-title">功能清单</div>' +
       '<p class="hint">今日课表 · 全周网格 · 加课改课 · 单双周 · 下一节倒计时 · 课程搜索 · 课时统计 · 作业清单 · 考试倒计时 · 专注计时 · 复制课表文本 · 珍珠海报导出（PNG / PDF / Word / Excel / HTML / 打印）· 海报编辑 · 莫奈取色 · 深色模式 · 个人资料 · 备份恢复 · 新手引导 · 离线运行</p>' +
       '<div class="section-title">更新日志</div>' +
@@ -1366,6 +1525,18 @@
       }
       case 'unbind':
         delete data.teacherMap[v]; save(); openTeachers();
+        break;
+      case 'quote-refresh':
+        loadQuote(true);
+        break;
+      case 'check-update': checkUpdate(false); break;
+      case 'download-update':
+        if (window.AndroidBridge && window.AndroidBridge.openUrl) {
+          try { window.AndroidBridge.openUrl(v); } catch (e) { toast(v); }
+        } else { window.open(v, '_blank'); }
+        break;
+      case 'toggle-autoupdate':
+        S.autoUpdate = !S.autoUpdate; save(); openAbout(); toast(S.autoUpdate ? '已开启自动检查' : '已关闭自动检查');
         break;
       case 'weather': openWeather(); break;
       case 'weather-fetch':
@@ -1761,6 +1932,9 @@
       }, 520);
     }, 1050);
 
+    loadQuote(false);
+    setInterval(function () { loadQuote(true); }, 3600 * 1000);
+    setTimeout(function () { checkUpdate(true); }, 2500);
     if ('serviceWorker' in navigator && location.hostname !== 'appassets.androidplatform.net') {
       navigator.serviceWorker.register('./sw.js').catch(function () {});
     }

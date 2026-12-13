@@ -3,6 +3,7 @@ package com.qinghe.timetable;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ContentValues;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
@@ -126,6 +127,39 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String platform() {
             return "android";
+        }
+
+        /** 网页 → 系统：GET 一个网址（绕过 WebView 跨域限制） */
+        @JavascriptInterface
+        public String httpGet(String url) {
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                c.setConnectTimeout(6000);
+                c.setReadTimeout(8000);
+                c.setRequestProperty("User-Agent", "QingheTimetable/3.1");
+                c.setRequestProperty("Accept", "application/json,text/plain,*/*");
+                if (c.getResponseCode() != 200) return "";
+                java.io.InputStream in = c.getInputStream();
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                in.close();
+                return new String(bo.toByteArray(), "UTF-8");
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        /** 网页 → 系统：用浏览器打开链接 */
+        @JavascriptInterface
+        public void openUrl(String url) {
+            try {
+                Intent it = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(it);
+            } catch (Exception ignored) {
+            }
         }
 
         /** 网页 → 系统：排上课提醒 */
