@@ -2,7 +2,7 @@
   'use strict';
 
   var LS = 'qh-timetable-v3';
-  var APP_VERSION = '3.7';
+  var APP_VERSION = '3.8';
   var REPO = 'Lingmomo39/qinghe-timetable';
   var LOCAL_QUOTES = [
     '今日事，今日毕。', '不积跬步，无以至千里。', '业精于勤，荒于嬉。', '读书破万卷，下笔如有神。',
@@ -192,6 +192,7 @@
       scrim.classList.remove('closing');
       state.editing = null;
       if (state.quickDirty) { state.quickDirty = false; render(true); }
+      else if (!document.getElementById('view') || !document.getElementById('view').innerHTML.trim()) render(true);
     }, 200);
   }
   var snackTimer;
@@ -468,6 +469,7 @@
     var html = state.view === 'today' ? vToday() : state.view === 'week' ? vWeek() :
       state.view === 'export' ? vExport() : state.view === 'tools' ? vTools() : vMe();
     var view = document.getElementById('view');
+    if (!view) return;
     view.innerHTML = '<div class="page ' + (state.navDir || '') + '">' + quoteBar() + html + '</div>';
     state.navDir = '';
 
@@ -2237,6 +2239,10 @@
     else if (w === 6) { state.weekOffset = off; state.day = 1; }
     else { state.weekOffset = off; state.day = w; }
 
+    if (!document.getElementById('view')) {
+      var appEl = document.getElementById('app');
+      if (appEl) appEl.insertAdjacentHTML('afterbegin', '<div id="view" class="view"></div><div id="fabHost"></div>');
+    }
     render();
     initNavDrag();
 
@@ -2259,4 +2265,10 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
+
+  // 兜底自愈：如果页面被外部（错误覆盖层/异常）清空，重新渲染一次
+  setInterval(function () {
+    var v = document.getElementById('view');
+    if (v && !v.innerHTML.trim()) { try { render(true); } catch (e) {} }
+  }, 4000);
 })();
