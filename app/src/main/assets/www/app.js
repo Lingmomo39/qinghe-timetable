@@ -2,7 +2,7 @@
   'use strict';
 
   var LS = 'qh-timetable-v3';
-  var APP_VERSION = '3.1';
+  var APP_VERSION = '3.5';
   var REPO = 'Lingmomo39/qinghe-timetable';
   var LOCAL_QUOTES = [
     '今日事，今日毕。', '不积跬步，无以至千里。', '业精于勤，荒于嬉。', '读书破万卷，下笔如有神。',
@@ -670,8 +670,10 @@
       '</div><div class="btnrow"><button class="btn filled" data-act="save-profile">保存</button><button class="btn tonal" data-act="close">取消</button></div>');
   }
 
+  var editSel = null;
+
   function openPosterEdit() {
-    openSheet('<h2>海报编辑</h2><p class="sub">改完点保存，导出页会立刻更新。</p>' +
+    openSheet('<h2>海报编辑</h2><p class="sub">直接点图上的格子改科目；其他设置照常。</p>' +
       '<div class="preview-wrap"><canvas id="editCv"></canvas></div>' +
       '<div class="form" style="margin-top:14px">' +
       '<div><span class="flabel">标题</span><input id="q-title" value="' + esc(S.posterTitle) + '"></div>' +
@@ -681,14 +683,76 @@
         return '<button class="' + (S.posterTheme === k ? 'on' : '') + '" data-act="ptheme-edit" data-v="' + k + '">' + Poster.THEMES[k].name + '</button>';
       }).join('') + '</div></div>' +
       '<div class="line"><button class="btn tonal" data-act="toggle-decor">装饰：' + (S.posterDecor ? '开' : '关') + '</button></div>' +
+      '<p class="hint" id="editHint">点图上的任意格子可以改科目</p>' +
       '</div><div class="btnrow"><button class="btn filled" data-act="save-poster">保存</button><button class="btn tonal" data-act="close">取消</button></div>');
     requestAnimationFrame(function () {
       var cv = document.getElementById('editCv');
-      if (cv) Poster.draw(cv, posterCfg());
+      if (!cv) return;
+      bindPosterTap(cv);
+      drawEditPoster();
     });
   }
 
+  function drawEditPoster() {
+    var cv = document.getElementById('editCv');
+    if (!cv) return;
+    var cfg = posterCfg();
+    var st = curStyle();
+    if (S.posterStyle === 'custom') Poster.drawCustom(cv, cfg, S.customStyle);
+    else if (st.layout === 'table') Poster.drawTable(cv, cfg);
+    else if (st.layout === 'minimal') Poster.drawMinimal(cv, cfg);
+    else if (st.layout === 'elegant') Poster.drawElegant(cv, cfg);
+    else Poster.draw(cv, cfg);
+    // 选中格子高亮
+    if (editSel) {
+      var c = cv.getContext('2d');
+      var geo = Poster.layoutGeo(cv.width, cv.height);
+      var x = geo.left + geo.labelW + editSel.c * geo.colW;
+      var y = geo.top + geo.headH + editSel.r * geo.rowH;
+      c.strokeStyle = '#2d6cf6'; c.lineWidth = 6;
+      c.strokeRect(x + 4, y + 4, geo.colW - 8, geo.rowH - 8);
+    }
+    var hint = document.getElementById('editHint');
+    if (hint) hint.textContent = editSel
+      ? '已选中 周' + '一二三四五'[editSel.c] + ' 第 ' + (editSel.r + 1) + ' 节，按「保存」写入'
+      : '点图上的任意格子可以改科目';
+  }
 
+  function bindPosterTap(cv) {
+    cv.addEventListener('click', function (e) {
+      var rect = cv.getBoundingClientRect();
+      var px = (e.clientX - rect.left) / rect.width * cv.width;
+      var py = (e.clientY - rect.top) / rect.height * cv.height;
+      var geo = Poster.layoutGeo(cv.width, cv.height);
+      var c = Math.floor((px - geo.left - geo.labelW) / geo.colW);
+      var r = Math.floor((py - geo.top - geo.headH) / geo.rowH);
+      if (c < 0 || c > 4 || r < 0 || r > 7) return;
+      editSel = { c: c, r: r };
+      var key = (c + 1) + '-' + PERIODS[r + 1].id;
+      var cur = data.lessons[key];
+      var subs = Object.keys(SUBJECTS);
+      openSheet('<h2>改科目</h2><p class="sub">周' + '一二三四五'[c] + ' 第 ' + (r + 1) + ' 节' +
+        (cur ? ' · 现在是「' + subN(cur.subject) + '」' : ' · 现在是空的') + '</p>' +
+        '<div class="chipwrap" style="margin-top:14px">' +
+        subs.map(function (k) {
+          return '<button class="' + (cur && cur.subject === k ? 'on' : '') + '" data-act="poster-set-sub" data-v="' + k + '" data-c="' + c + '" data-r="' + r + '">' + SUBJECTS[k].name + '</button>';
+        }).join('') + '</div>' +
+        (cur ? '<div class="btnrow"><button class="btn danger" data-act="poster-clear-sub" data-c="' + c + '" data-r="' + r + '">清空这格</button></div>' : '') +
+        '<div class="btnrow"><button class="btn tonal" data-act="poster-edit-back">返回</button></div>');
+    });
+  }
+
+  function setPosterCell(c, r, subject) {
+    var key = (c + 1) + '-' + PERIODS[r + 1].id;
+    if (subject) {
+      var old = data.lessons[key] || {};
+      data.lessons[key] = {
+        subject: subject, teacher: old.teacher || '', room: old.room || '',
+        note: old.note || '', week: old.week || '', progress: old.progress || ''
+      };
+    } else delete data.lessons[key];
+    save();
+  }
 
   /* ---- 节次设置 ---- */
   function openPeriods() {
@@ -1321,7 +1385,9 @@
         // 用资源文件名的构建号对比
         var mNum = /(\d+)\.apk$/.exec(apk.name);
         var build = mNum ? +mNum[1] : 0;
-        if (S.buildNo === undefined) { S.buildNo = build; save(); if (!silent) toast('已是最新版本（' + APP_VERSION + '）'); return; }
+        var st = document.getElementById('upd-status');
+        if (st) st.textContent = '线上最新 ' + d.tag_name;
+        if (S.buildNo === undefined) { S.buildNo = build; save(); if (!silent) toast('已是最新版本（v' + APP_VERSION + '）'); return; }
         if (build > S.buildNo) {
           S.buildNo = build; save();
           showUpdate(d, apk);
@@ -1491,11 +1557,17 @@
 
   function openAbout() {
     openSheet('<h2>关于青禾课程表</h2><p class="sub">v' + APP_VERSION + ' · 工具箱版</p>' +
-      '<label class="switchrow"><input type="checkbox" data-act="toggle-autoupdate"' + (S.autoUpdate ? ' checked' : '') + '><span>打开时自动检查更新</span></label>' +
+      '<div class="section-title">更新</div>' +
+      '<div class="tile" style="cursor:default"><div class="ico">v</div>' +
+      '<div class="txt"><b>当前版本 v' + APP_VERSION + '</b><span id="upd-status">' +
+      (S.lastTag ? '线上最新 ' + esc(S.lastTag) : '还没检查过') + '</span></div></div>' +
+      '<div class="btnrow"><button class="btn filled" data-act="check-update">检查更新</button>' +
+      '<button class="btn tonal" data-act="open-repo">打开仓库</button></div>' +
+      '<label class="switchrow"><input type="checkbox" data-act="toggle-autoupdate"' + (S.autoUpdate ? ' checked' : '') + '><span>打开 App 时自动检查更新</span></label>' +
       '<div class="section-title">功能清单</div>' +
-      '<p class="hint">今日课表 · 全周网格 · 加课改课 · 单双周 · 下一节倒计时 · 课程搜索 · 课时统计 · 作业清单 · 考试倒计时 · 专注计时 · 复制课表文本 · 珍珠海报导出（PNG / PDF / Word / Excel / HTML / 打印）· 海报编辑 · 莫奈取色 · 深色模式 · 个人资料 · 备份恢复 · 新手引导 · 离线运行</p>' +
+      '<p class="hint">今日课表 · 全周网格 · 加课改课 · 单双周 · 下一节倒计时 · 课程搜索 · 课时统计 · 作业清单 · 考试倒计时 · 专注计时 · 复制课表文本 · 海报导出（PNG / PDF / xlsx / docx / HTML / CSV / 打印）· 海报编辑 · 莫奈取色 · 深色模式 · 个人资料 · 备份恢复 · 新手引导 · 离线运行 · 33 个工具</p>' +
       '<div class="section-title">更新日志</div>' +
-      '<p class="hint"><b>v2.0</b> 全新 Material 3 界面、莫奈取色、启动页与新手引导、海报导出与编辑、12 个工具。<br><b>v1.0</b> 首个版本：课表浏览与编辑。</p>' +
+      '<p class="hint"><b>v3.5</b> 课程表直接在海报上改科目；更新页可查版本、打开仓库。<br><b>v3.0</b> 33 个工具、海报 9 种风格、共享课表码、学期日历。<br><b>v2.0</b> Material 3 界面、莫奈取色、启动页与新手引导。</p>' +
       '<div class="btnrow"><button class="btn text" data-act="close">关闭</button></div>');
   }
 
@@ -1596,6 +1668,10 @@
         loadQuote(true);
         break;
       case 'check-update': checkUpdate(false); break;
+      case 'open-repo':
+        if (window.AndroidBridge && window.AndroidBridge.openUrl) window.AndroidBridge.openUrl('https://github.com/' + REPO);
+        else window.open('https://github.com/' + REPO, '_blank');
+        break;
       case 'download-update':
         if (window.AndroidBridge && window.AndroidBridge.openUrl) {
           try { window.AndroidBridge.openUrl(v); } catch (e) { toast(v); }
@@ -1794,6 +1870,13 @@
 
       case 'ptheme': S.posterTheme = v; save(); render(); break;
       case 'pstyle': S.posterStyle = v; save(); render(); break;
+      case 'poster-set-sub':
+        setPosterCell(+t.getAttribute('data-c'), +t.getAttribute('data-r'), v);
+        openPosterEdit(); toast('已改成 ' + subN(v)); break;
+      case 'poster-clear-sub':
+        setPosterCell(+t.getAttribute('data-c'), +t.getAttribute('data-r'), null);
+        openPosterEdit(); toast('已清空'); break;
+      case 'poster-edit-back': openPosterEdit(); break;
       case 'custom-edit': openCustomStyle(); break;
       case 'cs-layout': S.customStyle.layout = v; save(); openCustomStyle(); break;
       case 'cs-save':

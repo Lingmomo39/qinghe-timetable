@@ -50,6 +50,9 @@ public class MainActivity extends Activity {
 
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#F8F9FD"));
+        // 硬件加速 + 减少滚动时的重绘
+        web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);

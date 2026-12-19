@@ -1181,7 +1181,15 @@
     return cv;
   }
 
+  // 课表格子的几何位置（和 drawPoster 的表格布局一致），供点按命中检测用
+  function layoutGeo(w, h) {
+    var sx = w / W, sy = h / H;
+    return { left: 150 * sx, top: 300 * sy, right: 1450 * sx, labelW: 150 * sx,
+             colW: (1450 - 150 - 150) / 5 * sx, rowH: (1020 - 300 - 76) / 8 * sy, headH: 76 * sy };
+  }
+
   global.Poster = {
+    layoutGeo: layoutGeo,
     W: W, H: H, THEMES: THEMES, STYLES: STYLES,
     draw: drawPoster, drawTable: drawTable, drawMinimal: drawMinimal,
     drawElegant: drawElegant, drawCustom: drawCustom, customPalette: customPalette,
