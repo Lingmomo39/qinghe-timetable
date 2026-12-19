@@ -2,7 +2,7 @@
   'use strict';
 
   var LS = 'qh-timetable-v3';
-  var APP_VERSION = '3.5';
+  var APP_VERSION = '3.7';
   var REPO = 'Lingmomo39/qinghe-timetable';
   var LOCAL_QUOTES = [
     '今日事，今日毕。', '不积跬步，无以至千里。', '业精于勤，荒于嬉。', '读书破万卷，下笔如有神。',
@@ -102,6 +102,7 @@
   if (S.remindOn === undefined) S.remindOn = false;
   if (!S.remindMin) S.remindMin = 5;
   if (!S.darkSeed) S.darkSeed = '#7a8fd8';
+  if (!S.viewMode) S.viewMode = 'course';
   if (S.autoUpdate === undefined) S.autoUpdate = true;
   if (!S.quote) S.quote = { text: LOCAL_QUOTES[0], from: '', at: 0 };
   if (!S.periods) S.periods = JSON.parse(JSON.stringify(PERIODS));
@@ -190,6 +191,7 @@
       sheet.classList.remove('closing');
       scrim.classList.remove('closing');
       state.editing = null;
+      if (state.quickDirty) { state.quickDirty = false; render(true); }
     }, 200);
   }
   var snackTimer;
@@ -262,15 +264,38 @@
   function vWeek() {
     var today = todayOffset() === state.weekOffset ? todayDay() : -1;
     var nowIdx = periodNow();
+    var mode = S.viewMode || 'course';
     var s = '<header class="appbar"><div class="title"><p class="eyebrow">全周视图</p>' +
       '<h1>第 ' + weekNo() + ' 周<small>' + md(dayDate(1)) + ' – ' + md(dayDate(5)) + ' · ' +
       (state.weekOffset % 2 === 0 ? '单周' : '双周') + '</small></h1></div>' +
+      '<button class="iconbtn" data-act="quick-panel" aria-label="快捷编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M14.5 4.5l5 5L9 20H4v-5L14.5 4.5z"/></svg></button>' +
       '<button class="iconbtn" data-act="wprev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>' +
       '<button class="iconbtn" data-act="wnext"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>' +
-      '</header><div class="grid"><div class="hd"></div>';
+      '</header>';
+    s += '<div class="modebar">' +
+      [['course', '课程表'], ['time', '时刻表'], ['mix', '混合']].map(function (m) {
+        return '<button class="' + (mode === m[0] ? 'on' : '') + '" data-act="set-view-mode" data-v="' + m[0] + '">' + m[1] + '</button>';
+      }).join('') + '</div>';
+
+    if (mode === 'time') {
+      s += '<div class="timelist">';
+      PERIODS.forEach(function (p, i) {
+        s += '<div class="timerow">' +
+          '<div class="tlabel"><b>' + esc(p.label) + '</b></div>' +
+          '<div class="ttime"><b>' + p.start + '</b><span>– ' + p.end + '</span></div>' +
+          '<button class="iconbtn" data-act="quick-panel" aria-label="编辑"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M14.5 4.5l5 5L9 20H4v-5L14.5 4.5z"/></svg></button>' +
+          '<button class="iconbtn" data-act="q-del-period" data-v="' + i + '" aria-label="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+          '</div>';
+      });
+      s += '</div><div class="btnrow"><button class="btn tonal block" data-act="q-add-period">＋ 添加一行</button></div>';
+      return s;
+    }
+
+    s += '<div class="grid' + (mode === 'mix' ? ' mix' : '') + '"><div class="hd"></div>';
     for (var d = 1; d <= 5; d++) s += '<div class="hd' + (d === today ? ' on' : '') + '"><b>' + DAYN[d].slice(1) + '</b>' + dayDate(d).getDate() + '</div>';
     PERIODS.forEach(function (p, i) {
-      s += '<div class="slotno"><b>' + p.label + '</b></div>';
+      if (mode === 'mix') s += '<div class="slotno"><b>' + esc(p.label) + '</b><span>' + p.start + '</span></div>';
+      else s += '<div class="slotno"><b>' + esc(p.label) + '</b></div>';
       for (var c = 1; c <= 5; c++) {
         var l = data.lessons[c + '-' + p.id];
         if (weekFiltered(l)) {
@@ -368,7 +393,8 @@
     { k: 'wallpaper', t: '课表壁纸', d: '设成手机壁纸', i: 'drop' },
     { k: 'focus-stats', t: '学习时长', d: '专注记录统计', i: 'timer' },
     { k: 'dark-theme', t: '深色主题', d: '五套深色配色', i: 'moon' },
-    { k: 'check-update', t: '检查更新', d: '看看有没有新版本', i: 'info' }
+    { k: 'check-update', t: '检查更新', d: '看看有没有新版本', i: 'info' },
+    { k: 'quick-panel', t: '快捷编辑', d: '批量改科目、增删行', i: 'box' }
   ];
 
   var ICONS = {
@@ -392,7 +418,7 @@
   };
 
   function vTools() {
-    var s = '<header class="appbar"><div class="title"><p class="eyebrow">工具箱</p><h1>33 个工具<small>全在本机跑，不联网</small></h1></div></header>';
+    var s = '<header class="appbar"><div class="title"><p class="eyebrow">工具箱</p><h1>34 个工具<small>全在本机跑，不联网</small></h1></div></header>';
     s += '<div class="hero-pill"><div class="menu"><div><span></span><span></span><span></span></div></div>' +
       '<div><b>课程表工具</b><em><i></i>本机 · 离线可用</em></div></div>';
     s += '<div class="tools">';
@@ -424,11 +450,12 @@
       { act: 'theme', t: '主题配色', d: '莫奈取色 · ' + (Monet.PRESETS.filter(function (p) { return p.color === S.seed; })[0] || { name: '自定义' }).name },
       { act: 'dark', t: '深色模式', d: S.dark ? '已开启' : '跟随浅色' },
       { act: 'guide', t: '新手引导', d: '重新看一遍用法' },
-      { act: 'about', t: '关于与更新日志', d: 'v2.0 · 工具箱版' }
+      { act: 'about', t: '关于与更新日志', d: 'v' + APP_VERSION },
+      { act: 'check-update', t: '检查更新', d: '当前 v' + APP_VERSION + ' · 点击检查新版本' }
     ];
     s += '<div class="section-title">设置</div>';
     rows.forEach(function (r) {
-      s += '<button class="tile" data-act="tool" data-v="' + r.act + '"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[r.act] || ICONS.info) + '</svg></div>' +
+      s += '<button class="tile" data-act="' + (r.act === 'check-update' ? 'check-update' : 'tool') + '"' + (r.act === 'check-update' ? '' : ' data-v="' + r.act + '"') + '><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[r.act] || ICONS.info) + '</svg></div>' +
         '<div class="txt"><b>' + r.t + '</b><span>' + r.d + '</span></div>' +
         '<svg class="arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>';
     });
@@ -455,7 +482,10 @@
     } else fab.innerHTML = '';
 
     if (window.AndroidBridge && window.AndroidBridge.updateWidget) {
-      try { window.AndroidBridge.updateWidget(widgetPayload()); } catch (e) {}
+      if (!render._w || Date.now() - render._w > 60000) {
+        render._w = Date.now();
+        try { window.AndroidBridge.updateWidget(widgetPayload()); } catch (e) {}
+      }
     }
     if (state.view === 'export') requestAnimationFrame(drawPreview);
     if (!keepScroll && lastView !== state.view) {
@@ -492,10 +522,7 @@
     }
     el.style.transform = 'translateX(' + (idx * 100) + '%)';
     el.classList.remove('stretch');
-    void el.offsetWidth;
-    el.style.transition = 'transform .52s cubic-bezier(.34,1.28,.52,1)';
-    el.style.transition += ', width .52s cubic-bezier(.34,1.28,.52,1)';
-    el.classList.add('stretch');
+    requestAnimationFrame(function () { el.classList.add('stretch'); });
     clearTimeout(navStretchTimer);
     navStretchTimer = setTimeout(function () { el.classList.remove('stretch'); }, 300);
   }
@@ -752,6 +779,45 @@
       };
     } else delete data.lessons[key];
     save();
+  }
+
+  /* ---- 快捷面板：增删行 + 快速改科目 ---- */
+  function openQuickPanel() {
+    var day = state.quickDay || todayDay() || 1;
+    if (day > 5) day = 1;
+    state.quickDay = day;
+    var mode = S.viewMode || 'course';
+    var s = '<div class="qpanel"><div class="qhead"><h2>快捷面板</h2>' +
+      '<button class="upd-x" data-act="close" aria-label="关闭">✕</button></div>' +
+      '<div class="modebar" style="margin-top:10px">' +
+      [['course', '课程表'], ['time', '时刻表'], ['mix', '混合']].map(function (m) {
+        return '<button class="' + (mode === m[0] ? 'on' : '') + '" data-act="set-view-mode" data-v="' + m[0] + '">' + m[1] + '</button>';
+      }).join('') + '</div>' +
+      '<p class="hint" style="margin-top:6px">直接改时间、名称和科目，改完自动保存。</p>' +
+      '<div class="chiprow" style="margin-top:8px">' +
+      [1, 2, 3, 4, 5].map(function (d) {
+        return '<button class="' + (d === day ? 'on' : '') + '" data-act="q-day" data-v="' + d + '">' + DAYN[d] + '</button>';
+      }).join('') + '</div>';
+    PERIODS.forEach(function (p, i) {
+      var key = day + '-' + p.id;
+      var l = data.lessons[key];
+      var sel = Object.keys(SUBJECTS).map(function (k) {
+        return '<option value="' + k + '"' + (l && l.subject === k ? ' selected' : '') + '>' + SUBJECTS[k].name + '</option>';
+      }).join('');
+      s += '<div class="qrow">' +
+        '<div class="qrow-top">' +
+        '<input class="qin qlabel" data-qper="label" data-i="' + i + '" value="' + esc(p.label) + '" placeholder="节次">' +
+        '<input class="qin qtime" type="time" data-qper="start" data-i="' + i + '" value="' + p.start + '">' +
+        '<input class="qin qtime" type="time" data-qper="end" data-i="' + i + '" value="' + p.end + '">' +
+        '<button class="iconbtn qdel" data-act="q-del-period" data-v="' + i + '" aria-label="删除这一行">✕</button>' +
+        '</div>' +
+        '<div class="qrow-bottom">' +
+        '<select class="qin" data-qsub="' + key + '"><option value="">— 空 —</option>' + sel + '</select>' +
+        '<button class="btn text" data-act="q-clear-cell" data-key="' + key + '">清空</button>' +
+        '</div></div>';
+    });
+    s += '<div class="btnrow" style="margin-top:14px"><button class="btn filled block" data-act="q-add-period">＋ 添加一行</button></div></div>';
+    openSheet(s);
   }
 
   /* ---- 节次设置 ---- */
@@ -1288,8 +1354,7 @@
   }
   function refreshQuoteDom() {
     var el = document.querySelector('.quote');
-    if (el && el.parentNode) el.parentNode.outerHTML = quoteBar().replace('<button class="quote"', '<button class="quote"');
-    else render(true);
+    if (el) el.outerHTML = quoteBar();
   }
 
   /* ---- 联网：原生桥优先 ---- */
@@ -1387,7 +1452,7 @@
         var build = mNum ? +mNum[1] : 0;
         var st = document.getElementById('upd-status');
         if (st) st.textContent = '线上最新 ' + d.tag_name;
-        if (S.buildNo === undefined) { S.buildNo = build; save(); if (!silent) toast('已是最新版本（v' + APP_VERSION + '）'); return; }
+        if (S.buildNo === undefined) { S.buildNo = build; save(); }
         if (build > S.buildNo) {
           S.buildNo = build; save();
           showUpdate(d, apk);
@@ -1397,13 +1462,78 @@
       })
       .catch(function () { if (!silent) toast('检查更新失败，可能没网'); });
   }
+  var updState = null;
+
   function showUpdate(rel, apk) {
-    openSheet('<h2>发现新版本</h2><p class="sub">' + esc(rel.tag_name) + ' · ' + esc(rel.name || '') + '</p>' +
-      '<p class="hint" style="margin-top:12px">' + esc((rel.body || '').slice(0, 220)) + '</p>' +
-      '<div class="btnrow"><button class="btn filled" data-act="download-update" data-v="' + esc(apk.browser_download_url) + '">下载安装</button>' +
-      '<button class="btn tonal" data-act="close">稍后</button></div>');
+    var latest = (rel.tag_name || rel.name || '').replace(/^v/, '');
+    var notes = (rel.body || '').replace(/\r/g, '').trim();
+    if (notes.length > 1200) notes = notes.slice(0, 1200) + '…';
+    updState = { url: apk.browser_download_url, name: apk.name, phase: 'ready' };
+    openSheet('<div class="upd">' +
+      '<div class="upd-head"><div><h2>发现新版本</h2><p class="sub">版本 ' + esc(rel.tag_name || rel.name) + '</p></div>' +
+      '<button class="upd-x" data-act="close" aria-label="关闭">✕</button></div>' +
+      '<div class="upd-prog" id="updProg"><div class="upd-prog-t" id="updProgText">准备下载</div>' +
+      '<div class="upd-bar"><i id="updBar"></i></div></div>' +
+      '<div class="upd-info"><div><span>当前版本</span><b>' + esc(APP_VERSION) + '</b></div>' +
+      '<div><span>更新至</span><b>' + esc(latest) + '</b></div>' +
+      '<div class="upd-file">安装包 ' + esc(apk.name) + '</div></div>' +
+      '<h3>本次更新</h3><div class="upd-notes">' + esc(notes) + '</div>' +
+      '<div class="upd-actions"><button class="btn tonal" id="updCancel" data-act="update-cancel">取消下载</button>' +
+      '<button class="btn filled" id="updGo" data-act="update-go">下载安装</button></div></div>');
+    if (window.AndroidBridge && window.AndroidBridge.downloadUpdate) startUpdateDownload();
+    // Release 说明若只是自动生成的占位文案，改用仓库 CHANGELOG 的最新一节
+    var isGeneric = notes.length < 80 || notes.indexOf('自动构建产物') >= 0 || notes.indexOf('自动构建') === 0;
+    if (isGeneric) {
+      fetch('https://raw.githubusercontent.com/' + REPO + '/main/CHANGELOG.md')
+        .then(function (r) { return r.text(); })
+        .then(function (t) {
+          var parts = t.split(/^## /m);
+          if (parts.length > 1) {
+            var sec = parts[1].trim();
+            if (sec.length > 1200) sec = sec.slice(0, 1200) + '…';
+            var el = document.querySelector('.upd-notes');
+            if (el) el.textContent = sec;
+          }
+        }).catch(function () {});
+    }
   }
 
+  function setUpdateProgress(pct, text) {
+    var bar = document.getElementById('updBar');
+    if (bar) bar.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    var t = document.getElementById('updProgText');
+    if (t) t.textContent = text;
+  }
+  function startUpdateDownload() {
+    if (!updState) return;
+    updState.phase = 'downloading';
+    setUpdateProgress(0, '正在下载 · 0%');
+    var go = document.getElementById('updGo');
+    if (go) { go.textContent = '下载中'; go.disabled = true; }
+    try { window.AndroidBridge.downloadUpdate(updState.url, updState.name); }
+    catch (e) { setUpdateProgress(0, '下载失败：' + e.message); }
+  }
+  window.__qhUpdate = function (pct, phase, msg) {
+    if (!updState) return;
+    pct = pct || 0;
+    if (phase === 'done') {
+      setUpdateProgress(100, '下载完成，正在安装');
+      var go = document.getElementById('updGo');
+      if (go) { go.disabled = true; go.textContent = '正在安装'; }
+    } else if (phase === 'cancelled') {
+      updState.phase = 'ready';
+      setUpdateProgress(0, '已取消下载');
+      var go2 = document.getElementById('updGo');
+      if (go2) { go2.disabled = false; go2.textContent = '重新下载'; }
+    } else if (phase === 'error') {
+      updState.phase = 'ready';
+      setUpdateProgress(0, '下载失败' + (msg ? '：' + msg : ''));
+      var go3 = document.getElementById('updGo');
+      if (go3) { go3.disabled = false; go3.textContent = '重试下载'; }
+    } else {
+      setUpdateProgress(pct, '正在下载 · ' + pct + '%');
+    }
+  };
 
   function openCustomStyle() {
     var cs = S.customStyle;
@@ -1565,9 +1695,9 @@
       '<button class="btn tonal" data-act="open-repo">打开仓库</button></div>' +
       '<label class="switchrow"><input type="checkbox" data-act="toggle-autoupdate"' + (S.autoUpdate ? ' checked' : '') + '><span>打开 App 时自动检查更新</span></label>' +
       '<div class="section-title">功能清单</div>' +
-      '<p class="hint">今日课表 · 全周网格 · 加课改课 · 单双周 · 下一节倒计时 · 课程搜索 · 课时统计 · 作业清单 · 考试倒计时 · 专注计时 · 复制课表文本 · 海报导出（PNG / PDF / xlsx / docx / HTML / CSV / 打印）· 海报编辑 · 莫奈取色 · 深色模式 · 个人资料 · 备份恢复 · 新手引导 · 离线运行 · 33 个工具</p>' +
+      '<p class="hint">今日课表 · 全周网格 · 加课改课 · 单双周 · 下一节倒计时 · 课程搜索 · 课时统计 · 作业清单 · 考试倒计时 · 专注计时 · 复制课表文本 · 海报导出（PNG / PDF / xlsx / docx / HTML / CSV / 打印）· 海报编辑 · 莫奈取色 · 深色模式 · 个人资料 · 备份恢复 · 新手引导 · 离线运行 · 34 个工具</p>' +
       '<div class="section-title">更新日志</div>' +
-      '<p class="hint"><b>v3.5</b> 课程表直接在海报上改科目；更新页可查版本、打开仓库。<br><b>v3.0</b> 33 个工具、海报 9 种风格、共享课表码、学期日历。<br><b>v2.0</b> Material 3 界面、莫奈取色、启动页与新手引导。</p>' +
+      '<p class="hint"><b>v3.5</b> 课程表直接在海报上改科目；更新页可查版本、打开仓库。<br><b>v3.0</b> 34 个工具、海报 9 种风格、共享课表码、学期日历。<br><b>v2.0</b> Material 3 界面、莫奈取色、启动页与新手引导。</p>' +
       '<div class="btnrow"><button class="btn text" data-act="close">关闭</button></div>');
   }
 
@@ -1602,21 +1732,6 @@
   }
 
   /* ---------------- 事件 ---------------- */
-  document.addEventListener('pointerdown', function (e) {
-    var t = e.target.closest('.btn,.iconbtn,.lcard,.tile,.tool,.day,.nav,.cell,.chiprow button');
-    if (!t || t.dataset.noripple) return;
-    var r = t.getBoundingClientRect();
-    var sp = document.createElement('span');
-    sp.className = 'ripple';
-    var d = Math.max(r.width, r.height) * 2;
-    sp.style.width = sp.style.height = d + 'px';
-    sp.style.left = (e.clientX - r.left - d / 2) + 'px';
-    sp.style.top = (e.clientY - r.top - d / 2) + 'px';
-    if (getComputedStyle(t).position === 'static') t.style.position = 'relative';
-    t.appendChild(sp);
-    setTimeout(function () { sp.remove(); }, 600);
-  });
-
   document.addEventListener('click', function (e) {
     if (suppressNavClick) { suppressNavClick = false; return; }
     var nav = e.target.closest('[data-go]');
@@ -1672,10 +1787,16 @@
         if (window.AndroidBridge && window.AndroidBridge.openUrl) window.AndroidBridge.openUrl('https://github.com/' + REPO);
         else window.open('https://github.com/' + REPO, '_blank');
         break;
-      case 'download-update':
-        if (window.AndroidBridge && window.AndroidBridge.openUrl) {
-          try { window.AndroidBridge.openUrl(v); } catch (e) { toast(v); }
-        } else { window.open(v, '_blank'); }
+      case 'update-go':
+        if (updState) {
+          if (window.AndroidBridge && window.AndroidBridge.downloadUpdate) startUpdateDownload();
+          else if (window.AndroidBridge && window.AndroidBridge.openUrl) window.AndroidBridge.openUrl(updState.url);
+          else window.open(updState.url, '_blank');
+        }
+        break;
+      case 'update-cancel':
+        if (window.AndroidBridge && window.AndroidBridge.cancelUpdate) window.AndroidBridge.cancelUpdate();
+        if (updState) { updState.phase = 'ready'; setUpdateProgress(0, '已取消下载'); }
         break;
       case 'toggle-autoupdate':
         S.autoUpdate = !S.autoUpdate; save(); openAbout(); toast(S.autoUpdate ? '已开启自动检查' : '已关闭自动检查');
@@ -1771,6 +1892,33 @@
         if (!data.checkins) data.checkins = [];
         if (data.checkins.indexOf(ymd(new Date())) < 0) { data.checkins.push(ymd(new Date())); save(); }
         openCheckin(); toast('打卡成功');
+        break;
+      case 'quick-panel': openQuickPanel(); break;
+      case 'q-day': state.quickDay = +v; openQuickPanel(); break;
+      case 'set-view-mode':
+        S.viewMode = v; save();
+        if (document.querySelector('.qpanel')) { openQuickPanel(); state.quickDirty = true; }
+        else render();
+        break;
+      case 'q-add-period': {
+        var n = S.periods.length;
+        S.periods.push({ id: 'p' + Date.now(), label: String(n), full: '第 ' + n + ' 节', start: '19:00', end: '19:45' });
+        PERIODS = S.periods; save(); openQuickPanel(); state.quickDirty = true;
+        toast('已添加一行');
+        break;
+      }
+      case 'q-del-period': {
+        var qi = +v;
+        if (S.periods.length <= 1) { toast('至少保留一行'); break; }
+        var qpid = S.periods[qi].id;
+        Object.keys(data.lessons).forEach(function (kk) { if (kk.split('-')[1] === qpid) delete data.lessons[kk]; });
+        S.periods.splice(qi, 1);
+        PERIODS = S.periods; save(); openQuickPanel(); state.quickDirty = true;
+        toast('已删除一行');
+        break;
+      }
+      case 'q-clear-cell':
+        delete data.lessons[key]; save(); openQuickPanel(); state.quickDirty = true;
         break;
       case 'per-add':
         S.periods.push({ id: 'p' + Date.now(), label: String(S.periods.length), full: '第 ' + S.periods.length + ' 节', start: '19:00', end: '19:45' });
@@ -2019,7 +2167,7 @@
 
       case 'tool': {
         var map = { search: openSearch, stats: openStats, pomodoro: openPomodoro, todos: openTodos, exams: openExams,
-          weektype: openWeekType, periods: openPeriods, subcolors: openSubColors, grades: openGrades, profiles: openProfiles, teachers: openTeachers, checkin: openCheckin, weather: openWeather, remind: openRemind, report: openReport, calendar: openCalendar, wallpaper: openWallpaper, 'swap-log': openSwapLog, progress: openProgress, template: openTemplate, 'share-code': openShareCode, 'focus-stats': openFocusStats, 'dark-theme': openDarkTheme, trend: openTrend, speak: speakTimetable, 'today-left': openTodayLeft,
+          weektype: openWeekType, periods: openPeriods, subcolors: openSubColors, grades: openGrades, profiles: openProfiles, teachers: openTeachers, 'quick-panel': openQuickPanel, checkin: openCheckin, weather: openWeather, remind: openRemind, report: openReport, calendar: openCalendar, wallpaper: openWallpaper, 'swap-log': openSwapLog, progress: openProgress, template: openTemplate, 'share-code': openShareCode, 'focus-stats': openFocusStats, 'dark-theme': openDarkTheme, trend: openTrend, speak: speakTimetable, 'today-left': openTodayLeft,
           copytext: openCopyText, backup: openBackup, theme: openTheme,
           dark: function () { S.dark = !S.dark; save(); applyTheme(); render(true); },
           guide: function () { openGuide(0); }, about: openAbout, profile: openProfile };
@@ -2037,6 +2185,25 @@
   }
 
   document.addEventListener('change', function (e) {
+    var qel = e.target;
+    if (qel.matches && qel.matches('[data-qsub]')) {
+      var qk = qel.getAttribute('data-qsub');
+      if (!qel.value) delete data.lessons[qk];
+      else {
+        var cur = data.lessons[qk] || { subject: qel.value, teacher: '', room: '', note: '', week: '' };
+        cur.subject = qel.value; data.lessons[qk] = cur;
+      }
+      save(); state.quickDirty = true; toast('已更新'); return;
+    }
+    if (qel.matches && qel.matches('[data-qper]')) {
+      var qi2 = +qel.getAttribute('data-i'), qf = qel.getAttribute('data-qper');
+      if (S.periods[qi2]) {
+        S.periods[qi2][qf] = qel.value;
+        if (qf === 'label') S.periods[qi2].full = /^[0-9]+$/.test(qel.value) ? '第 ' + qel.value + ' 节' : qel.value;
+        PERIODS = S.periods; save(); state.quickDirty = true;
+      }
+      return;
+    }
     if (e.target.id !== 'e-subject') return;
     var sub = e.target.value;
     var tin = document.getElementById('e-teacher');

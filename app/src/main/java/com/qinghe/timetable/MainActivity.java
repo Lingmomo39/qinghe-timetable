@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setSupportZoom(false);
+        s.setTextZoom(100);
         s.setBuiltInZoomControls(false);
         s.setUseWideViewPort(false);
         s.setLoadWithOverviewMode(false);
@@ -152,6 +153,17 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return "";
             }
+        }
+
+        /** 网页 → 系统：应用内下载更新并提示安装 */
+        @JavascriptInterface
+        public void downloadUpdate(String url, String name) {
+            UpdateDownloader.download(MainActivity.this, web, url, name);
+        }
+
+        @JavascriptInterface
+        public void cancelUpdate() {
+            UpdateDownloader.cancel();
         }
 
         /** 网页 → 系统：用浏览器打开链接 */
