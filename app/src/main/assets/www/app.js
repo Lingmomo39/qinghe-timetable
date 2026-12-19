@@ -2,7 +2,7 @@
   'use strict';
 
   var LS = 'qh-timetable-v3';
-  var APP_VERSION = '3.9';
+  var APP_VERSION = '4.1';
   var REPO = 'Lingmomo39/qinghe-timetable';
   var LOCAL_QUOTES = [
     '今日事，今日毕。', '不积跬步，无以至千里。', '业精于勤，荒于嬉。', '读书破万卷，下笔如有神。',
@@ -1460,34 +1460,61 @@
     }
     return 0;
   }
+  function parseReleaseVersion(rel) {
+    // 1) 优先用 release 名称里的「vX.Y.Z」
+    var m = /v?(\d+(?:\.\d+){1,2})/.exec(String(rel.name || ''));
+    if (m) return m[1];
+    // 2) 其次用 tag
+    m = /v?(\d+(?:\.\d+){1,2})/.exec(String(rel.tag_name || ''));
+    return m ? m[1] : '';
+  }
+  function setUpdateStatus(text) {
+    var st = document.getElementById('upd-status');
+    if (st) st.textContent = text;
+  }
   function checkUpdate(silent) {
     if (!S.autoUpdate && silent) return;
-    fetch('https://api.github.com/repos/' + REPO + '/releases/latest', { headers: { 'Accept': 'application/vnd.github+json' } })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (!d || !d.tag_name) throw new Error('无数据');
-        S.lastTag = d.tag_name; save();
-        var apk = (d.assets || []).filter(function (a) { return /\.apk$/.test(a.name); })[0];
-        if (!apk) return;
-        // 用资源文件名的构建号对比
-        var mNum = /(\d+)\.apk$/.exec(apk.name);
-        var build = mNum ? +mNum[1] : 0;
-        var st = document.getElementById('upd-status');
-        if (st) st.textContent = '线上最新 ' + d.tag_name;
-        if (S.buildNo === undefined) { S.buildNo = build; save(); }
-        if (build > S.buildNo) {
-          S.buildNo = build; save();
-          showUpdate(d, apk);
-        } else if (!silent) {
-          toast('已是最新版本（' + APP_VERSION + '）');
-        }
-      })
-      .catch(function () { if (!silent) toast('检查更新失败，可能没网'); });
+    setUpdateStatus('正在检查…');
+    var done = false;
+    var finish = function (msg) { if (!done) { done = true; setUpdateStatus(msg); } };
+
+    // 原生桥优先（绕开 WebView 跨域/无网判断）
+    var raw = (window.AndroidBridge && window.AndroidBridge.httpGet) ? window.AndroidBridge.httpGet('https://api.github.com/repos/' + REPO + '/releases/latest') : '';
+    var p;
+    if (raw) {
+      try { p = Promise.resolve(JSON.parse(raw)); }
+      catch (e) { p = Promise.reject(e); }
+    } else {
+      p = fetch('https://api.github.com/repos/' + REPO + '/releases/latest', { headers: { 'Accept': 'application/vnd.github+json' } })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    }
+
+    p.then(function (d) {
+      if (!d || !d.tag_name) throw new Error('无数据');
+      S.lastTag = d.tag_name;
+      S.lastCheck = Date.now();
+      save();
+      var ver = parseReleaseVersion(d) || d.tag_name.replace(/^v/, '');
+      var apk = (d.assets || []).filter(function (a) { return /\.apk$/.test(a.name) && a.size > 500000; })[0]
+             || (d.assets || []).filter(function (a) { return /\.apk$/.test(a.name); })[0];
+      if (!apk) throw new Error('没有安装包');
+      var newer = cmpVersion(ver, APP_VERSION) > 0;
+      finish(newer ? '发现新版本 v' + ver : '已是最新（v' + APP_VERSION + '）');
+      if (newer) {
+        showUpdate(d, apk, ver);
+      } else if (!silent) {
+        toast('已是最新版本 v' + APP_VERSION);
+      }
+    }).catch(function (e) {
+      var msg = '检查失败：' + (e && e.message ? e.message : '无网络');
+      finish(msg);
+      if (!silent) toast(msg);
+    });
   }
   var updState = null;
 
-  function showUpdate(rel, apk) {
-    var latest = (rel.tag_name || rel.name || '').replace(/^v/, '');
+  function showUpdate(rel, apk, ver) {
+    var latest = ver || parseReleaseVersion(rel) || (rel.tag_name || rel.name || '').replace(/^v/, '');
     var notes = (rel.body || '').replace(/\r/g, '').trim();
     if (notes.length > 1200) notes = notes.slice(0, 1200) + '…';
     updState = { url: apk.browser_download_url, name: apk.name, phase: 'ready' };
@@ -1712,7 +1739,7 @@
       '<div class="section-title">更新</div>' +
       '<div class="tile" style="cursor:default"><div class="ico">v</div>' +
       '<div class="txt"><b>当前版本 v' + APP_VERSION + '</b><span id="upd-status">' +
-      (S.lastTag ? '线上最新 ' + esc(S.lastTag) : '还没检查过') + '</span></div></div>' +
+      (S.lastTag ? '线上最新 ' + esc(S.lastTag) + (S.lastCheck ? ' · ' + new Date(S.lastCheck).toLocaleString('zh-CN', { hour12: false }).slice(5, 16) : '') : '还没检查过') + '</span></div></div>' +
       '<div class="btnrow"><button class="btn filled" data-act="check-update">检查更新</button>' +
       '<button class="btn tonal" data-act="open-repo">打开仓库</button></div>' +
       '<label class="switchrow"><input type="checkbox" data-act="toggle-autoupdate"' + (S.autoUpdate ? ' checked' : '') + '><span>打开 App 时自动检查更新</span></label>' +

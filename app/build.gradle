@@ -10,16 +10,17 @@ android {
         applicationId "com.qinghe.timetable"
         minSdk 23
         targetSdk 34
-        versionCode 19
-        versionName "3.9"
+        versionCode 20
+        versionName "4.1"
     }
 
     signingConfigs {
         fixed {
-            storeFile file('keystore.jks')
-            storePassword 'qinghe2026'
+            storeFile file('qinghe-release.p12')
+            storeType 'PKCS12'
+            storePassword 'qinghe-timetable'
             keyAlias 'qinghe'
-            keyPassword 'qinghe2026'
+            keyPassword 'qinghe-timetable'
         }
     }
 
