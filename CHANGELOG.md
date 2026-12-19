@@ -1,5 +1,14 @@
 # 更新日志
 
+## v3.4 · 对齐 Backdrop 玻璃参数 + 导航拖动（2026-12）
+
+参考 Kyant0/AndroidLiquidGlass（Backdrop）源码参数：
+
+- 底部导航模糊改为 8px（上游 LiquidBottomTabs 同值），更省性能
+- 高光改为 45° 斜向渐变 + plus-lighter 混合，白色 0.5，对应上游 Highlight.Default（angle 45、falloff 1）
+- 按压高光改成白色径向扩散（半径、柔和度参考上游 InteractiveHighlight），替换原来的灰色涟漪
+- 底部导航支持**手指拖动**：指示器跟随手指连续移动并横向拉伸，松手吸附到最近的标签并切换页面（对应上游 LiquidBottomTabs 的拖动交互）
+
 ## v3.3 · 固定签名 + 切换抖动修复（2026-12）
 
 **固定签名**
