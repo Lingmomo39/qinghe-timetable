@@ -2,7 +2,7 @@
   'use strict';
 
   var LS = 'qh-timetable-v3';
-  var APP_VERSION = '3.8';
+  var APP_VERSION = '3.9';
   var REPO = 'Lingmomo39/qinghe-timetable';
   var LOCAL_QUOTES = [
     '今日事，今日毕。', '不积跬步，无以至千里。', '业精于勤，荒于嬉。', '读书破万卷，下笔如有神。',
@@ -262,6 +262,16 @@
     return s;
   }
 
+  function modeBar() {
+    var mode = S.viewMode || 'course';
+    return '<div class="modebar">' + [['course', '课程表'], ['time', '时刻表'], ['mix', '混合']].map(function (m) {
+      return '<button class="' + (mode === m[0] ? 'on' : '') + '" data-act="set-view-mode" data-v="' + m[0] + '">' + m[1] + '</button>';
+    }).join('') + '</div>';
+  }
+  function quickPanelBtn() {
+    return '<button class="qbtn" data-act="quick-panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M14.5 4.5l5 5L9 20H4v-5L14.5 4.5z"/></svg>快捷编辑</button>';
+  }
+
   function vWeek() {
     var today = todayOffset() === state.weekOffset ? todayDay() : -1;
     var nowIdx = periodNow();
@@ -273,10 +283,7 @@
       '<button class="iconbtn" data-act="wprev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>' +
       '<button class="iconbtn" data-act="wnext"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>' +
       '</header>';
-    s += '<div class="modebar">' +
-      [['course', '课程表'], ['time', '时刻表'], ['mix', '混合']].map(function (m) {
-        return '<button class="' + (mode === m[0] ? 'on' : '') + '" data-act="set-view-mode" data-v="' + m[0] + '">' + m[1] + '</button>';
-      }).join('') + '</div>';
+    s += modeBar() + '<div style="display:flex;margin-top:10px">' + quickPanelBtn() + '</div>';
 
     if (mode === 'time') {
       s += '<div class="timelist">';
@@ -333,15 +340,21 @@
     return {
       title: S.posterTitle || '课 程 表',
       footer: S.school + ' · ' + S.klass + ' · 第 ' + weekNo() + ' 周',
-      theme: st.palette || 'sakura', decor: st.decor !== false, week: weekNo(), grid: buildGrid()
+      theme: st.palette || 'sakura', decor: st.decor !== false, week: weekNo(), grid: buildGrid(),
+      periods: PERIODS.map(function (p) { return { label: p.label, start: p.start, end: p.end }; })
     };
   }
 
   function vExport() {
-    var s = '<header class="appbar"><div class="title"><p class="eyebrow">导出与分享</p><h1>课表海报<small>9 种风格 · 9 种格式</small></h1></div>' +
+    var mode = S.viewMode || 'course';
+    var modeName = mode === 'time' ? '时刻表' : mode === 'mix' ? '混合表' : '课程表';
+    var s = '<header class="appbar"><div class="title"><p class="eyebrow">导出与分享</p><h1>' + modeName + '<small>9 种风格 · 9 种格式</small></h1></div>' +
       '<button class="iconbtn" data-act="poster-edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M14.5 4.5l5 5L9 20H4v-5L14.5 4.5z"/></svg></button></header>';
+    s += modeBar();
+    s += '<div style="display:flex;margin-top:10px">' + quickPanelBtn() + '</div>';
     s += '<div class="preview-wrap"><canvas id="posterCv"></canvas></div>';
-    s += '<div class="chiprow" style="margin-top:12px">';
+    s += '<div class="section-title">海报风格</div>';
+    s += '<div class="chiprow" style="margin-top:2px">';
     Object.keys(Poster.STYLES).forEach(function (k) {
       s += '<button class="' + (S.posterStyle === k ? 'on' : '') + '" data-act="pstyle" data-v="' + k + '">' + Poster.STYLES[k].name + '</button>';
     });
@@ -582,6 +595,9 @@
   function drawPreview() {
     var cv = document.getElementById('posterCv');
     if (!cv) return;
+    var mode = S.viewMode || 'course';
+    if (mode === 'time') { Poster.drawTimeTable(cv, posterCfg()); return; }
+    if (mode === 'mix') { Poster.drawMix(cv, posterCfg()); return; }
     drawCanvas(cv);
   }
 
@@ -611,7 +627,11 @@
   function saveText(name, mime, text) { saveFile(name, mime, bytesOfText(text)); }
 
   function makeCanvas() {
-    return drawCanvas(document.createElement('canvas'));
+    var cv = document.createElement('canvas');
+    var mode = S.viewMode || 'course';
+    if (mode === 'time') { Poster.drawTimeTable(cv, posterCfg()); return cv; }
+    if (mode === 'mix') { Poster.drawMix(cv, posterCfg()); return cv; }
+    return drawCanvas(cv);
   }
 
   /* ---------------- 弹层内容 ---------------- */

@@ -443,11 +443,18 @@ body::before {
 [data-dark="1"] .tool { background: linear-gradient(152deg, rgba(255,255,255,.10), rgba(255,255,255,.05)); border-color: rgba(255,255,255,.14); }
 
 /* 三种模式切换 */
-.modebar { display: flex; gap: 6px; margin-top: 12px; padding: 4px;
-  background: var(--md-surface-container); border-radius: 999px; }
-.modebar button { flex: 1; min-height: 38px; border-radius: 999px; font-size: 13px; font-weight: 600;
-  color: var(--md-on-surface-variant); transition: background .2s, color .2s; }
-.modebar button.on { background: var(--md-primary); color: var(--md-on-primary); box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.modebar { display: flex; gap: 4px; margin-top: 12px; padding: 4px;
+  background: #f2f2f2; border-radius: 999px; }
+.modebar button { flex: 1; min-height: 44px; border-radius: 999px; font-size: 14px; font-weight: 600;
+  color: #4a4a4a; text-align: center; transition: background .2s, color .2s; }
+.modebar button.on { background: #1f6b3a; color: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.16); }
+
+/* 快捷编辑按钮 */
+.qbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px;
+  border-radius: 999px; background: var(--md-secondary-container); color: var(--md-on-secondary-container);
+  font-size: 13px; font-weight: 600; position: relative; overflow: hidden; }
+.qbtn svg { width: 16px; height: 16px; }
+.qbtn:active { transform: scale(.97); }
 
 /* 时刻表视图 */
 .timelist { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }

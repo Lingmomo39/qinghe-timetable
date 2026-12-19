@@ -1188,12 +1188,156 @@
              colW: (1450 - 150 - 150) / 5 * sx, rowH: (1020 - 300 - 76) / 8 * sy, headH: 76 * sy };
   }
 
+
+  /* 时刻表海报：只有节次与时间 */
+  function drawTimeTable(cv, cfg) {
+    var th = THEMES[cfg.theme] || THEMES.sakura;
+    cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, 190);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = th.text;
+    ctx.font = '700 66px "PingFang SC","HarmonyOS Sans SC",sans-serif';
+    ctx.fillText('时刻表', 96, 86);
+    ctx.font = '500 26px "PingFang SC",sans-serif';
+    ctx.fillStyle = 'rgba(60,50,60,.6)';
+    ctx.fillText(cfg.footer || '', 98, 146);
+
+    var periods = cfg.periods || [];
+    var left = 110, right = W - 110, top = 260, bottom = H - 120;
+    var headH = 76, rowH = Math.min(96, (bottom - top - headH) / Math.max(periods.length, 1));
+    var cols = ['节次', '开始', '结束', '时长'];
+
+    ctx.fillStyle = '#f3f6fc';
+    ctx.fillRect(left, top, right - left, headH);
+    ctx.fillStyle = '#31405c';
+    ctx.font = '600 28px "PingFang SC",sans-serif';
+    ctx.textAlign = 'center';
+    var colW = (right - left) / 4;
+    cols.forEach(function (c, i) { ctx.fillText(c, left + colW * i + colW / 2, top + headH / 2); });
+
+    periods.forEach(function (p, i) {
+      var y = top + headH + i * rowH;
+      if (i % 2 === 1) { ctx.fillStyle = '#fafcff'; ctx.fillRect(left, y, right - left, rowH); }
+      var s1 = p.start.split(':'), s2 = p.end.split(':');
+      var mins = (+s2[0] * 60 + +s2[1]) - (+s1[0] * 60 + +s1[1]);
+      var row = [p.label, p.start, p.end, mins > 0 ? mins + ' 分钟' : '—'];
+      ctx.fillStyle = '#2b3550';
+      ctx.font = '500 ' + (i === 0 ? 30 : 28) + 'px "PingFang SC",sans-serif';
+      row.forEach(function (v, ci) { ctx.fillText(String(v), left + colW * ci + colW / 2, y + rowH / 2); });
+    });
+
+    ctx.strokeStyle = '#e3e8f2'; ctx.lineWidth = 2;
+    for (var i2 = 0; i2 <= periods.length + 1; i2++) {
+      var yy = top + headH + i2 * rowH;
+      ctx.beginPath(); ctx.moveTo(left, yy); ctx.lineTo(right, yy); ctx.stroke();
+    }
+    for (var j = 0; j <= 4; j++) {
+      var xx = left + colW * j;
+      ctx.beginPath(); ctx.moveTo(xx, top); ctx.lineTo(xx, bottom); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(right, top); ctx.stroke();
+    ctx.fillStyle = '#9aa5bb';
+    ctx.font = '400 22px "PingFang SC",sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText('青禾课程表', right, H - 70);
+    return cv;
+  }
+
+  /* 混合海报：节次 + 时间 + 科目网格 */
+  function drawMix(cv, cfg) {
+    var th = THEMES[cfg.theme] || THEMES.sakura;
+    cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);
+    if (cfg.decor !== false) drawDecor(ctx, th);
+
+    // 标题
+    ctx.fillStyle = th.cloud;
+    rr(ctx, 380, 60, 840, 120, 60); ctx.fill();
+    ctx.fillStyle = th.title;
+    ctx.font = '700 62px "PingFang SC","HarmonyOS Sans SC",sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(cfg.title || '混合课表').replace(/\s+/g, ''), 800, 122);
+
+    // 白卡
+    ctx.fillStyle = th.card;
+    ctx.save();
+    ctx.shadowColor = 'rgba(120,90,95,.16)'; ctx.shadowBlur = 36; ctx.shadowOffsetY = 10;
+    rr(ctx, 80, 220, 1440, 880, 40); ctx.fill();
+    ctx.restore();
+
+    var periods = cfg.periods || [];
+    var left = 120, right = 1480, top = 280;
+    var labelW = 130, timeW = 220;
+    var headH = 72;
+    var rowH = Math.min(88, (H - 380 - top - headH) / Math.max(periods.length, 1));
+    var colW = (right - left - labelW - timeW) / 5;
+
+    // 表头
+    ctx.fillStyle = th.text;
+    ctx.font = '600 26px "PingFang SC",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('节次', left + labelW / 2, top + headH / 2);
+    ctx.fillText('上课时间', left + labelW + timeW / 2, top + headH / 2);
+    ['一', '二', '三', '四', '五'].forEach(function (d, i) {
+      ctx.fillStyle = th.heads[i % th.heads.length];
+      rr(ctx, left + labelW + timeW + i * colW + 4, top + 12, colW - 8, headH - 20, 20);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.fillText('周' + d, left + labelW + timeW + i * colW + colW / 2, top + headH / 2);
+    });
+
+    // 行
+    periods.forEach(function (p, r) {
+      var ry = top + headH + r * rowH;
+      if (r % 2 === 1) {
+        ctx.fillStyle = th.rowAlt;
+        ctx.fillRect(left, ry, right - left, rowH);
+      }
+      ctx.fillStyle = th.ink;
+      ctx.font = '700 24px "PingFang SC",sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.label, left + labelW / 2, ry + rowH / 2);
+      ctx.font = '500 22px "PingFang SC",sans-serif';
+      ctx.fillText(p.start + '–' + p.end, left + labelW + timeW / 2, ry + rowH / 2);
+
+      for (var c = 0; c < 5; c++) {
+        var l = cfg.grid[c] && cfg.grid[c][r];
+        if (!l) continue;
+        ctx.fillStyle = th.text;
+        ctx.font = '500 28px "PingFang SC",sans-serif';
+        ctx.fillText(l.name, left + labelW + timeW + c * colW + colW / 2, ry + rowH / 2);
+      }
+    });
+
+    // 线
+    ctx.strokeStyle = th.line; ctx.lineWidth = 2;
+    for (var i = 0; i <= periods.length; i++) {
+      var y = top + headH + i * rowH;
+      ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(right, top); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(left, top + headH); ctx.lineTo(right, top + headH); ctx.stroke();
+    [left, left + labelW, left + labelW + timeW].forEach(function (x) {
+      ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, H - 200); ctx.stroke();
+    });
+
+    ctx.fillStyle = '#9aa5bb';
+    ctx.font = '400 22px "PingFang SC",sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(cfg.footer || '', 800, H - 60);
+    return cv;
+  }
+
   global.Poster = {
     layoutGeo: layoutGeo,
     W: W, H: H, THEMES: THEMES, STYLES: STYLES,
     draw: drawPoster, drawTable: drawTable, drawMinimal: drawMinimal,
     drawElegant: drawElegant, drawCustom: drawCustom, customPalette: customPalette,
     drawShareCard: drawShareCard, drawWallpaper: drawWallpaper,
+    drawTimeTable: drawTimeTable, drawMix: drawMix,
     drawReport: drawReport, drawCalendar: drawCalendar,
     buildXlsx: buildXlsx, buildDocx: buildDocx, zipStore: zipStore,
     jpegToPdf: jpegToPdf, dataUrlToBytes: dataUrlToBytes,
