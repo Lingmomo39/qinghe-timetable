@@ -235,7 +235,7 @@ class MainActivity : ComponentActivity() {
                                 Modifier.size(88.dp).background(Color.White, RoundedCornerShape(22.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Image(painterResource(R.mipmap.ic_launcher), contentDescription = null,
+                                Image(painterResource(R.drawable.ic_splash), contentDescription = null,
                                     modifier = Modifier.size(76.dp))
                             }
                             Spacer(Modifier.height(18.dp))

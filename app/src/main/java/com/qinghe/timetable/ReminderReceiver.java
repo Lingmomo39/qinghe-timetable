@@ -40,7 +40,7 @@ public class ReminderReceiver extends BroadcastReceiver {
                 : new Notification.Builder(context);
         b.setContentTitle(title)
                 .setContentText(text)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_stat)
                 .setAutoCancel(true)
                 .setContentIntent(pi);
 
