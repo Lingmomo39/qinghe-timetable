@@ -1,5 +1,14 @@
 # 更新日志
 
+## v4.5 · 原生工具箱入口 + 渲染修复（2026-12-20）
+
+- **原生工具箱（混合迁移第一步）**：底部「工具」与「我的 → 原生界面 · 工具箱」改为打开 Compose 原生列表 `NativeTools`（34 个工具）；点选工具后回到 WebView 打开对应工具弹层
+- **渲染修复**：移除 `.tool::after` 等 `mix-blend-mode: plus-lighter` 高光层（部分 WebView 上会造成工具箱卡片发白/半透明空白），不再强制整页 `LAYER_TYPE_HARDWARE`
+- **诊断增强**：新增 `WebChromeClient.onConsoleMessage`，页面 JS 报错写入 logcat（tag `QingheWeb`）
+- **重构**：工具分发抽成 `openTool(k)`，新增 `window.__qhOpenTool` 供原生调用
+- 版本号 4.5 / versionCode 24
+
+
 ## v4.4 · 工具箱修复与原生端修复（2026-12-20）
 
 - **修复工具箱无法打开**：工具映射补上 `check-update`，工具调用加 try/catch 与存在性校验，单个工具异常不再中断点击

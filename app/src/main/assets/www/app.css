@@ -406,14 +406,7 @@ body::before {
   * { transition-duration: .01ms !important; }
 }
 
-.navbar::after, .fab::after, .tool::after, .hero-pill::after {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: var(--glass-sheen);
-  mix-blend-mode: plus-lighter; opacity: .55;
-}
-.navbar::after { border-radius: 999px; }
-[data-dark="1"] .navbar::after, [data-dark="1"] .fab::after,
-[data-dark="1"] .tool::after, [data-dark="1"] .hero-pill::after { opacity: .22; }
+/* 渐变高光改为内联阴影，避免 mix-blend-mode 在部分 WebView 上造成整块掉帧/发白 */
 
 /* 更新弹层 */
 .upd-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }

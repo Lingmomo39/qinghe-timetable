@@ -50,8 +50,7 @@ public class MainActivity extends Activity {
 
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#F8F9FD"));
-        // 硬件加速 + 减少滚动时的重绘
-        web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        // 不强制整页常驻硬件层：部分机型上会导致长列表发白/掉帧
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
         WebSettings s = web.getSettings();
@@ -68,6 +67,17 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(true);
 
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
+
+        // 把页面里的 console 错误写到 logcat，方便排查机型问题
+        web.setWebChromeClient(new android.webkit.WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(android.webkit.ConsoleMessage msg) {
+                try {
+                    android.util.Log.i("QingheWeb", msg.message() + " @" + msg.lineNumber() + " " + msg.sourceId());
+                } catch (Exception ignored) {}
+                return true;
+            }
+        });
 
         web.setWebViewClient(new WebViewClientCompat() {
             @Override
@@ -208,6 +218,15 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** 打开原生工具箱列表；选中的工具返回后由网页执行 */
+        @JavascriptInterface
+        public void openNativeTools() {
+            try {
+                startActivityForResult(new Intent(MainActivity.this, NativeTools.class), 2001);
+            } catch (Exception ignored) {
+            }
+        }
+
         /** 网页 → 系统：用户开启提醒时再请求通知权限 */
         @JavascriptInterface
         public void requestNotifications() {
@@ -249,6 +268,19 @@ public class MainActivity extends Activity {
             decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         }
         w.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 2001 && resultCode == RESULT_OK && data != null && web != null) {
+            String key = data.getStringExtra("tool");
+            if (key != null && key.length() > 0) {
+                try {
+                    web.evaluateJavascript("window.__qhOpenTool && window.__qhOpenTool(" + org.json.JSONObject.quote(key) + ")", null);
+                } catch (Exception ignored) {}
+            }
+        }
     }
 
     @Override

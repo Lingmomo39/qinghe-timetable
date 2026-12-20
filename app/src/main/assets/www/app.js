@@ -2,7 +2,7 @@
   'use strict';
 
   var LS = 'qh-timetable-v3';
-  var APP_VERSION = '4.4';
+  var APP_VERSION = '4.5';
   var REPO = 'Lingmomo39/qinghe-timetable';
   var LOCAL_QUOTES = [
     '今日事，今日毕。', '不积跬步，无以至千里。', '业精于勤，荒于嬉。', '读书破万卷，下笔如有神。',
@@ -473,8 +473,11 @@
     if (window.AndroidBridge && window.AndroidBridge.openNativeToday) {
       rows.push({ act: 'native-today', t: '原生界面 · 今日课表', d: '对比流畅度（Compose 原型）' });
     }
+    if (window.AndroidBridge && window.AndroidBridge.openNativeTools) {
+      rows.push({ act: 'native-tools', t: '原生界面 · 工具箱', d: '原生列表，点击后进入对应工具' });
+    }
     rows.forEach(function (r) {
-      s += '<button class="tile" data-act="' + (r.act === 'check-update' ? 'check-update' : (r.act === 'native-today' ? 'native-today' : 'tool')) + '"' + (r.act === 'check-update' ? '' : ' data-v="' + r.act + '"') + '><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[r.act] || ICONS.info) + '</svg></div>' +
+      s += '<button class="tile" data-act="' + (r.act === 'check-update' ? 'check-update' : (r.act === 'native-today' ? 'native-today' : (r.act === 'native-tools' ? 'native-tools' : 'tool'))) + '"' + (r.act === 'check-update' || r.act === 'native-today' || r.act === 'native-tools' ? '' : ' data-v="' + r.act + '"') + '><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[r.act] || ICONS.info) + '</svg></div>' +
         '<div class="txt"><b>' + r.t + '</b><span>' + r.d + '</span></div>' +
         '<svg class="arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>';
     });
@@ -1842,12 +1845,32 @@
       '<div class="btnrow"><button class="btn text" data-act="close">知道了</button></div>');
   }
 
+  function openTool(k) {
+    var map = { search: openSearch, stats: openStats, pomodoro: openPomodoro, todos: openTodos, exams: openExams,
+      weektype: openWeekType, periods: openPeriods, subcolors: openSubColors, grades: openGrades, profiles: openProfiles, teachers: openTeachers, 'quick-panel': openQuickPanel, checkin: openCheckin, weather: openWeather, remind: openRemind, report: openReport, calendar: openCalendar, wallpaper: openWallpaper, 'swap-log': openSwapLog, progress: openProgress, template: openTemplate, 'share-code': openShareCode, 'focus-stats': openFocusStats, 'dark-theme': openDarkTheme, trend: openTrend, speak: speakTimetable, 'today-left': openTodayLeft,
+      copytext: openCopyText, backup: openBackup, theme: openTheme,
+      'check-update': function () { checkUpdate(false); },
+      dark: function () { S.dark = !S.dark; save(); applyTheme(); render(true); },
+      guide: function () { openGuide(0); }, about: openAbout, profile: openProfile };
+    var fn = map[k];
+    if (typeof fn !== 'function') { toast('这个工具暂时不可用'); return; }
+    try { fn(); } catch (err) {
+      try { console.error(err); } catch (e2) {}
+      toast('工具打开失败：' + (err && err.message ? err.message : err));
+    }
+  }
+  // 供原生界面（如 NativeTools）调用：打开指定工具
+  window.__qhOpenTool = function (k) { try { openTool(k); } catch (e) {} };
+
   /* ---------------- 事件 ---------------- */
   document.addEventListener('click', function (e) {
     if (suppressNavClick) { suppressNavClick = false; return; }
     var nav = e.target.closest('[data-go]');
     if (nav) {
       var to = nav.getAttribute('data-go');
+      if (to === 'tools' && window.AndroidBridge && window.AndroidBridge.openNativeTools) {
+        buzz(6); window.AndroidBridge.openNativeTools(); return;
+      }
       var fromI = VIEWS.indexOf(state.view), toI = VIEWS.indexOf(to);
       state.navDir = toI === fromI ? '' : (toI > fromI ? 'fwd' : 'back');
       state.view = to; buzz(6); render(); return;
@@ -1896,6 +1919,9 @@
       case 'check-update': checkUpdate(false); break;
       case 'native-today':
         if (window.AndroidBridge && window.AndroidBridge.openNativeToday) window.AndroidBridge.openNativeToday();
+        break;
+      case 'native-tools':
+        if (window.AndroidBridge && window.AndroidBridge.openNativeTools) window.AndroidBridge.openNativeTools();
         break;
       case 'open-repo':
         if (window.AndroidBridge && window.AndroidBridge.openUrl) window.AndroidBridge.openUrl('https://github.com/' + REPO);
@@ -2290,21 +2316,7 @@
       case 'guide-skip': finishGuide(); break;
       case 'about': openAbout(); break;
 
-      case 'tool': {
-        var map = { search: openSearch, stats: openStats, pomodoro: openPomodoro, todos: openTodos, exams: openExams,
-          weektype: openWeekType, periods: openPeriods, subcolors: openSubColors, grades: openGrades, profiles: openProfiles, teachers: openTeachers, 'quick-panel': openQuickPanel, checkin: openCheckin, weather: openWeather, remind: openRemind, report: openReport, calendar: openCalendar, wallpaper: openWallpaper, 'swap-log': openSwapLog, progress: openProgress, template: openTemplate, 'share-code': openShareCode, 'focus-stats': openFocusStats, 'dark-theme': openDarkTheme, trend: openTrend, speak: speakTimetable, 'today-left': openTodayLeft,
-          copytext: openCopyText, backup: openBackup, theme: openTheme,
-          'check-update': function () { checkUpdate(false); },
-          dark: function () { S.dark = !S.dark; save(); applyTheme(); render(true); },
-          guide: function () { openGuide(0); }, about: openAbout, profile: openProfile };
-        var fn = map[v];
-        if (typeof fn !== 'function') { toast('这个工具暂时不可用'); break; }
-        try { fn(); } catch (err) {
-          try { console.error(err); } catch (e2) {}
-          toast('工具打开失败：' + (err && err.message ? err.message : err));
-        }
-        break;
-      }
+      case 'tool': openTool(v); break;
     }
   });
 
