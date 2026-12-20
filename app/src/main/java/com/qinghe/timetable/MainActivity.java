@@ -213,7 +213,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void openNativeToday() {
             try {
-                startActivity(new Intent(MainActivity.this, NativeToday.class));
+                startActivityForResult(new Intent(MainActivity.this, NativeToday.class), 2002);
             } catch (Exception ignored) {
             }
         }
@@ -278,6 +278,14 @@ public class MainActivity extends Activity {
             if (key != null && key.length() > 0) {
                 try {
                     web.evaluateJavascript("window.__qhOpenTool && window.__qhOpenTool(" + org.json.JSONObject.quote(key) + ")", null);
+                } catch (Exception ignored) {}
+            }
+        }
+        if (requestCode == 2002 && resultCode == RESULT_OK && data != null && web != null) {
+            String action = data.getStringExtra("action");
+            if (action != null && action.length() > 0) {
+                try {
+                    web.evaluateJavascript("window.__qhNativeTodayAction && window.__qhNativeTodayAction(" + org.json.JSONObject.quote(action) + ")", null);
                 } catch (Exception ignored) {}
             }
         }

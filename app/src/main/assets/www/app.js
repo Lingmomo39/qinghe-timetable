@@ -2,7 +2,7 @@
   'use strict';
 
   var LS = 'qh-timetable-v3';
-  var APP_VERSION = '4.5';
+  var APP_VERSION = '4.6';
   var REPO = 'Lingmomo39/qinghe-timetable';
   var LOCAL_QUOTES = [
     '今日事，今日毕。', '不积跬步，无以至千里。', '业精于勤，荒于嬉。', '读书破万卷，下笔如有神。',
@@ -933,28 +933,25 @@
 
 
   function nativeTodayPayload() {
-    var day = state.day, real = isReal(day), m = nowMin();
-    var nowIdx = real ? periodNow() : -1, nextIdx = real ? nextPeriod() : -1;
-    var rows = PERIODS.map(function (p, i) {
-      var l = data.lessons[day + '-' + p.id];
-      var st = 'todo';
-      if (real && i < nowIdx) st = 'done';
-      if (real && i === nowIdx) st = 'now';
-      if (real && i === nextIdx) st = 'next';
-      return {
-        label: p.label, start: p.start, end: p.end,
-        name: l ? subN(l.subject) : '',
-        teacher: l ? (l.teacher || '') : '',
-        room: l ? (l.room || '') : '',
-        state: st, week: l && l.week ? l.week : ''
-      };
-    });
+    var days = [];
+    for (var d = 1; d <= 5; d++) {
+      var rows = PERIODS.map(function (p) {
+        var key = d + '-' + p.id;
+        var l = data.lessons[key];
+        return {
+          key: key, label: p.label, start: p.start, end: p.end,
+          name: l && !weekFiltered(l) ? subN(l.subject) : '',
+          teacher: l && !weekFiltered(l) ? (l.teacher || '') : '',
+          room: l && !weekFiltered(l) ? (l.room || '') : '',
+          week: l && l.week ? l.week : '',
+          color: l ? subC(l.subject) : ''
+        };
+      });
+      days.push({ d: d, name: DAYN[d], date: md(dayDate(d)), rows: rows });
+    }
     return JSON.stringify({
-      week: weekNo(), day: DAYN[day], date: md(dayDate(day)),
-      school: S.school, klass: S.klass,
-      now: nowIdx >= 0 ? PERIODS[nowIdx].label : '',
-      next: nextIdx >= 0 ? (PERIODS[nextIdx].label + ' ' + PERIODS[nextIdx].start) : '',
-      rows: rows
+      week: weekNo(), school: S.school, klass: S.klass,
+      todayDay: todayDay(), days: days
     });
   }
 
@@ -1861,6 +1858,11 @@
   }
   // 供原生界面（如 NativeTools）调用：打开指定工具
   window.__qhOpenTool = function (k) { try { openTool(k); } catch (e) {} };
+  window.__qhNativeTodayAction = function (a) { try {
+    if (!a) return;
+    if (a.indexOf('open:') === 0) { var k = a.slice(5); var d = +k.split('-')[0]; if (d >= 1 && d <= 5) state.day = d; openDetail(k); buzz(6); render(true); }
+    else if (a.indexOf('new:') === 0) { var d2 = +a.slice(4) || state.day; state.day = d2; openEdit(d2 + '-p1'); buzz(6); }
+  } catch (e) {} };
 
   /* ---------------- 事件 ---------------- */
   document.addEventListener('click', function (e) {
@@ -1870,6 +1872,9 @@
       var to = nav.getAttribute('data-go');
       if (to === 'tools' && window.AndroidBridge && window.AndroidBridge.openNativeTools) {
         buzz(6); window.AndroidBridge.openNativeTools(); return;
+      }
+      if (to === 'today' && window.AndroidBridge && window.AndroidBridge.openNativeToday) {
+        buzz(6); window.AndroidBridge.openNativeToday(); return;
       }
       var fromI = VIEWS.indexOf(state.view), toI = VIEWS.indexOf(to);
       state.navDir = toI === fromI ? '' : (toI > fromI ? 'fwd' : 'back');
