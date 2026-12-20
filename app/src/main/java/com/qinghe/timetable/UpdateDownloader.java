@@ -68,11 +68,12 @@ public class UpdateDownloader {
         current = new Thread(new Runnable() {
             public void run() {
                 HttpURLConnection c = null;
+                File out = null;
                 try {
                     File dir = ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
                     if (dir == null) dir = ctx.getFilesDir();
                     if (!dir.exists()) dir.mkdirs();
-                    File out = new File(dir, fileName);
+                    out = new File(dir, fileName);
 
                     URL u = new URL(url);
                     for (int hop = 0; hop < 5; hop++) {
@@ -80,7 +81,7 @@ public class UpdateDownloader {
                         c.setInstanceFollowRedirects(false);
                         c.setConnectTimeout(15000);
                         c.setReadTimeout(40000);
-                        c.setRequestProperty("User-Agent", "QingheTimetable/4.3");
+                        c.setRequestProperty("User-Agent", "QingheTimetable/4.4");
                         int code = c.getResponseCode();
                         if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                             String loc = c.getHeaderField("Location");
@@ -126,12 +127,15 @@ public class UpdateDownloader {
                         return;
                     }
                     js(web, "window.__qhUpdate && window.__qhUpdate(100,'done','')");
-                    install(ctx, out);
+                    install(ctx, out, web);
                 } catch (Exception e) {
+                    if (out != null && out.exists()) out.delete();
                     if (!cancelled) {
                         String m = e.getMessage() == null ? "下载出错" : e.getMessage().replace("'", " ");
                         js(web, "window.__qhUpdate && window.__qhUpdate(0,'error','" + m + "')");
                     }
+                } finally {
+                    current = null;
                 }
             }
         });
@@ -148,17 +152,17 @@ public class UpdateDownloader {
         File apk = pendingApk;
         pendingApk = null;
         js(web, "window.__qhUpdate && window.__qhUpdate(100,'done','')");
-        install(ctx, apk);
+        install(ctx, apk, web);
     }
 
     /** 直接安装已下载的包（用户点“重试安装”时调用） */
     public static void retryInstall(Context ctx) {
         if (pendingApk == null || !pendingApk.exists()) return;
         if (!canInstall(ctx)) { requestInstallPermission(ctx); return; }
-        install(ctx, pendingApk);
+        install(ctx, pendingApk, pendingWeb);
     }
 
-    private static void install(Context ctx, File apk) {
+    private static void install(Context ctx, File apk, WebView web) {
         try {
             if (Build.VERSION.SDK_INT >= 26 && !ctx.getPackageManager().canRequestPackageInstalls()) {
                 requestInstallPermission(ctx);
@@ -170,7 +174,7 @@ public class UpdateDownloader {
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             ctx.startActivity(i);
         } catch (Exception e) {
-            js(pendingWeb, "window.__qhUpdate && window.__qhUpdate(100,'error','安装器打不开')");
+            js(web != null ? web : pendingWeb, "window.__qhUpdate && window.__qhUpdate(100,'error','安装器打不开')");
         }
     }
 }

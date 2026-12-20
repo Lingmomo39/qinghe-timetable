@@ -88,10 +88,6 @@ public class MainActivity extends Activity {
                 && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1001);
         }
-        if (Build.VERSION.SDK_INT >= 33
-                && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1002);
-        }
     }
 
     /** 网页 → 系统：保存导出文件 */
@@ -140,7 +136,7 @@ public class MainActivity extends Activity {
                 java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
                 c.setConnectTimeout(6000);
                 c.setReadTimeout(8000);
-                c.setRequestProperty("User-Agent", "QingheTimetable/3.1");
+                c.setRequestProperty("User-Agent", "QingheTimetable/4.4");
                 c.setRequestProperty("Accept", "application/json,text/plain,*/*");
                 if (c.getResponseCode() != 200) return "";
                 java.io.InputStream in = c.getInputStream();
@@ -210,6 +206,17 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(MainActivity.this, NativeToday.class));
             } catch (Exception ignored) {
             }
+        }
+
+        /** 网页 → 系统：用户开启提醒时再请求通知权限 */
+        @JavascriptInterface
+        public void requestNotifications() {
+            try {
+                if (Build.VERSION.SDK_INT >= 33
+                        && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1002);
+                }
+            } catch (Exception ignored) {}
         }
 
         /** 网页 → 系统：排上课提醒 */

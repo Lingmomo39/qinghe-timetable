@@ -11,8 +11,8 @@ android {
         applicationId "com.qinghe.timetable"
         minSdk 23
         targetSdk 34
-        versionCode 22
-        versionName "4.3"
+        versionCode 23
+        versionName "4.4"
     }
 
     signingConfigs {

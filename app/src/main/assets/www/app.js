@@ -2,7 +2,7 @@
   'use strict';
 
   var LS = 'qh-timetable-v3';
-  var APP_VERSION = '4.3';
+  var APP_VERSION = '4.4';
   var REPO = 'Lingmomo39/qinghe-timetable';
   var LOCAL_QUOTES = [
     '今日事，今日毕。', '不积跬步，无以至千里。', '业精于勤，荒于嬉。', '读书破万卷，下笔如有神。',
@@ -93,6 +93,8 @@
   var S = data.settings;
   if (!data.profiles) data.profiles = [{ name: S.klass, lessons: data.lessons }];
   if (!data.grades) data.grades = [];
+  if (!data.todos) data.todos = [];
+  if (!data.exams) data.exams = [];
   if (!S.subColors) S.subColors = {};
   if (!data.teacherMap) data.teacherMap = {};
   if (!data.swapLog) data.swapLog = [];
@@ -447,7 +449,7 @@
     var cnt = 0;
     for (var c = 1; c <= 5; c++) for (var r = 1; r < PERIODS.length; r++) if (data.lessons[c + '-' + PERIODS[r].id]) cnt++;
     s += '<div class="section-title">今日概览</div>';
-    s += '<div class="stat"><div><b>' + cnt + '</b><span>本周课程</span></div><div><b>' + data.todos.filter(function (t) { return !t.done; }).length + '</b><span>待办作业</span></div><div><b>' + data.exams.length + '</b><span>重要日期</span></div></div>';
+    s += '<div class="stat"><div><b>' + cnt + '</b><span>本周课程</span></div><div><b>' + (data.todos || []).filter(function (t) { return !t.done; }).length + '</b><span>待办作业</span></div><div><b>' + (data.exams || []).length + '</b><span>重要日期</span></div></div>';
     return s;
   }
 
@@ -1310,6 +1312,7 @@
       return;
     }
     try {
+      if (S.remindOn && window.AndroidBridge.requestNotifications) window.AndroidBridge.requestNotifications();
       if (!S.remindOn) { window.AndroidBridge.scheduleReminders('[]'); toast('提醒已关闭'); return; }
       var items = [];
       PERIODS.forEach(function (p) {
@@ -1732,14 +1735,15 @@
   }
 
   function openTodos() {
-    var s = '<h2>作业清单</h2><p class="sub">' + data.todos.filter(function (t) { return !t.done; }).length + ' 项未完成</p>';
+    var todos = data.todos || [];
+    var s = '<h2>作业清单</h2><p class="sub">' + todos.filter(function (t) { return !t.done; }).length + ' 项未完成</p>';
     s += '<div class="form" style="margin-top:12px"><div class="line"><input id="td-text" placeholder="例如 数学练习册 P48">' +
       '<select id="td-sub" style="flex:0 0 110px">' + Object.keys(SUBJECTS).map(function (k) {
         return '<option value="' + k + '">' + SUBJECTS[k].name + '</option>';
       }).join('') + '</select></div>' +
       '<button class="btn filled block" data-act="todo-add">添加作业</button></div><div style="margin-top:14px">';
-    if (!data.todos.length) s += '<p class="hint">还没有作业，加一条吧。</p>';
-    data.todos.forEach(function (t, i) {
+    if (!todos.length) s += '<p class="hint">还没有作业，加一条吧。</p>';
+    todos.forEach(function (t, i) {
       s += '<div class="tile" style="cursor:default"><div class="ico" style="background:' + (t.done ? 'var(--md-surface-container-high)' : 'var(--md-primary-container)') + '">' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="' + (t.done ? '' : 'opacity:.25') + '"><path d="M4 12l5 5L20 6"/></svg></div>' +
         '<div class="txt"><b style="' + (t.done ? 'text-decoration:line-through;opacity:.55' : '') + '">' + esc(t.text) + '</b></div>' +
@@ -1751,7 +1755,7 @@
 
   function openExams() {
     var s = '<h2>考试倒计时</h2><p class="sub">记下重要日期，打开就能看到还有多少天。</p>';
-    var sorted = data.exams.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var sorted = (data.exams || []).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     sorted.forEach(function (e, i) {
       var days = Math.ceil((new Date(e.date + 'T00:00:00') - new Date(new Date().toDateString())) / 86400000);
       s += '<div class="tile" style="cursor:default"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">' + ICONS.flag + '</svg></div>' +
@@ -1789,7 +1793,7 @@
       '<div class="btnrow"><button class="btn filled" data-act="backup-json">导出备份文件</button>' +
       '<button class="btn tonal" data-act="restore">粘贴导入</button></div>' +
       '<div class="section-title">当前数据</div>' +
-      '<p class="hint">' + Object.keys(data.lessons).length + ' 节课 · ' + data.todos.length + ' 条作业 · ' + data.exams.length + ' 个日期</p>');
+      '<p class="hint">' + Object.keys(data.lessons).length + ' 节课 · ' + (data.todos || []).length + ' 条作业 · ' + (data.exams || []).length + ' 个日期</p>');
   }
 
   function openAbout() {
@@ -2290,9 +2294,15 @@
         var map = { search: openSearch, stats: openStats, pomodoro: openPomodoro, todos: openTodos, exams: openExams,
           weektype: openWeekType, periods: openPeriods, subcolors: openSubColors, grades: openGrades, profiles: openProfiles, teachers: openTeachers, 'quick-panel': openQuickPanel, checkin: openCheckin, weather: openWeather, remind: openRemind, report: openReport, calendar: openCalendar, wallpaper: openWallpaper, 'swap-log': openSwapLog, progress: openProgress, template: openTemplate, 'share-code': openShareCode, 'focus-stats': openFocusStats, 'dark-theme': openDarkTheme, trend: openTrend, speak: speakTimetable, 'today-left': openTodayLeft,
           copytext: openCopyText, backup: openBackup, theme: openTheme,
+          'check-update': function () { checkUpdate(false); },
           dark: function () { S.dark = !S.dark; save(); applyTheme(); render(true); },
           guide: function () { openGuide(0); }, about: openAbout, profile: openProfile };
-        if (map[v]) map[v]();
+        var fn = map[v];
+        if (typeof fn !== 'function') { toast('这个工具暂时不可用'); break; }
+        try { fn(); } catch (err) {
+          try { console.error(err); } catch (e2) {}
+          toast('工具打开失败：' + (err && err.message ? err.message : err));
+        }
         break;
       }
     }
