@@ -31,9 +31,14 @@ fun TodayScreen(payload: String, pal: Pal, onAction: (String) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
-                Column {
-                    Text(data.school + " · " + data.klass, fontSize = 12.sp, color = pal.muted)
-                    Text("第 " + data.week + " 周", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = pal.text)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(data.school + " · " + data.klass, fontSize = 12.sp, color = pal.muted)
+                        Text("第 " + data.week + " 周", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = pal.text)
+                    }
+                    TextButton(onClick = { onAction("prev") }) { Text("‹", fontSize = 22.sp, color = pal.primary) }
+                    TextButton(onClick = { onAction("next") }) { Text("›", fontSize = 22.sp, color = pal.primary) }
+                    TextButton(onClick = { onAction("search") }) { Text("⌕", fontSize = 20.sp, color = pal.primary) }
                 }
             }
             item {
@@ -52,6 +57,13 @@ fun TodayScreen(payload: String, pal: Pal, onAction: (String) -> Unit) {
                                     color = if (on) Color.White.copy(alpha = .85f) else pal.muted)
                             }
                         }
+                    }
+                }
+            }
+            if (dayData != null && dayData.nextText.isNotEmpty()) {
+                item {
+                    Surface(color = pal.tertiaryContainer, shape = RoundedCornerShape(14.dp)) {
+                        Text(dayData.nextText, modifier = Modifier.padding(12.dp), fontSize = 13.sp, color = pal.text)
                     }
                 }
             }
@@ -132,7 +144,7 @@ data class TodayRow(
     val key: String, val label: String, val start: String, val end: String, val name: String,
     val teacher: String, val room: String, val week: String, val color: String
 )
-data class TodayDay(val d: Int, val name: String, val date: String, val rows: List<TodayRow>)
+data class TodayDay(val d: Int, val name: String, val date: String, val rows: List<TodayRow>, val nextText: String = "")
 data class TodayData(
     val week: String, val school: String, val klass: String, val todayDay: Int,
     val days: List<TodayDay>
@@ -160,7 +172,7 @@ fun parsePayload(p: String): TodayData {
                         ))
                     }
                 }
-                days.add(TodayDay(d.optInt("d"), d.optString("name"), d.optString("date"), rows))
+                days.add(TodayDay(d.optInt("d"), d.optString("name"), d.optString("date"), rows, d.optString("nextText")))
             }
         }
         return TodayData(o.optString("week"), o.optString("school"), o.optString("klass"), day, days)

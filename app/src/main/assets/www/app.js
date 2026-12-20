@@ -2,7 +2,7 @@
   'use strict';
 
   var LS = 'qh-timetable-v3';
-  var APP_VERSION = '4.9';
+  var APP_VERSION = '5.0';
   var REPO = 'Lingmomo39/qinghe-timetable';
   var LOCAL_QUOTES = [
     '今日事，今日毕。', '不积跬步，无以至千里。', '业精于勤，荒于嬉。', '读书破万卷，下笔如有神。',
@@ -165,10 +165,18 @@
     document.body.classList.add('theme-fade');
     clearTimeout(applyTheme._t);
     applyTheme._t = setTimeout(function () { document.body.classList.remove('theme-fade'); }, 340);
-    Monet.apply(S.dark ? (S.darkSeed || S.seed) : S.seed, S.dark);
+    var scheme = Monet.apply(S.dark ? (S.darkSeed || S.seed) : S.seed, S.dark);
     document.documentElement.setAttribute('data-dark', S.dark ? '1' : '0');
     var meta = document.querySelector('meta[name=theme-color]');
     if (meta) meta.setAttribute('content', S.dark ? '#101418' : '#f8f9fd');
+    // 把当前莫奈取色同步给原生壳
+    if (window.AndroidBridge && window.AndroidBridge.updateTheme && scheme) {
+      try {
+        var out = { dark: !!S.dark };
+        ['primary','onPrimary','primaryContainer','onPrimaryContainer','tertiaryContainer','surface','surfaceContainerLow','surfaceContainer','onSurface','onSurfaceVariant'].forEach(function (k) { out[k] = scheme[k]; });
+        window.AndroidBridge.updateTheme(JSON.stringify(out));
+      } catch (e) {}
+    }
   }
 
   /* ---------------- 弹层 ---------------- */
@@ -947,7 +955,16 @@
           color: l ? subC(l.subject) : ''
         };
       });
-      days.push({ d: d, name: DAYN[d], date: md(dayDate(d)), rows: rows });
+      var nextText = '';
+      if (d === todayDay()) {
+        var nx = nextPeriod();
+        if (nx >= 0) {
+          var np = PERIODS[nx], nl2 = data.lessons[d + '-' + np.id];
+          var doing = nx === periodNow();
+          nextText = (doing ? '正在上 · ' : '下一节 · ') + np.full + ' · ' + (nl2 ? subN(nl2.subject) : '空课') + (nl2 && nl2.room ? ' · ' + nl2.room : '');
+        }
+      }
+      days.push({ d: d, name: DAYN[d], date: md(dayDate(d)), rows: rows, nextText: nextText });
     }
     return JSON.stringify({
       week: weekNo(), school: S.school, klass: S.klass,
@@ -1907,6 +1924,9 @@
   } catch (e) {} };
   window.__qhNativeTodayAction = function (a) { try {
     if (!a) return;
+    if (a === 'prev') { state.weekOffset -= 1; render(); return; }
+    if (a === 'next') { state.weekOffset += 1; render(); return; }
+    if (a === 'search') { openSearch(); return; }
     if (a.indexOf('open:') === 0) { var k = a.slice(5); var d = +k.split('-')[0]; if (d >= 1 && d <= 5) state.day = d; openDetail(k); buzz(6); render(true); }
     else if (a.indexOf('new:') === 0) { var d2 = +a.slice(4) || state.day; state.day = d2; openEdit(d2 + '-p1'); buzz(6); }
   } catch (e) {} };

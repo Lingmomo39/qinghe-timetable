@@ -20,18 +20,20 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
-import android.webkit.WebSettings
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -40,13 +42,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.zIndex
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
+import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -58,10 +64,15 @@ data class Pal(
     val done: Color = Color(0xFFF1F3F9),
     val text: Color = Color(0xFF17203A),
     val muted: Color = Color(0xFF566079),
-    val primary: Color = Color(0xFF2D6CF6)
+    val primary: Color = Color(0xFF2D6CF6),
+    val onPrimary: Color = Color.White,
+    val primaryContainer: Color = Color(0xFFE8F0FF),
+    val onPrimaryContainer: Color = Color(0xFF0B1B3A),
+    val tertiaryContainer: Color = Color(0xFFF0EBFF),
+    val dark: Boolean = false
 )
 
-/** 单 Activity 原生壳：原生今日、原生工具、WebView（全周/导出/我的）共用底部导航，页面间平滑切换。 */
+/** 单 Activity 原生壳：原生今日/全周/工具 + WebView（导出/我的/弹层）共用底部导航。 */
 class MainActivity : ComponentActivity() {
 
     private var web: WebView? = null
@@ -107,7 +118,6 @@ class MainActivity : ComponentActivity() {
 
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
-                    // 原生壳自带底部导航，隐藏网页里的底部导航
                     view.evaluateJavascript("document.body.classList.add('native-shell');", null)
                 }
             }
@@ -133,14 +143,21 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Shell() {
-        val pal = remember { Pal() }
+        var pal by remember { mutableStateOf(Pal()) }
         var tab by remember { mutableStateOf(R.id.today) }
         var payload by remember { mutableStateOf(getSharedPreferences("native_today", MODE_PRIVATE).getString("payload", "") ?: "") }
         var weekPayload by remember { mutableStateOf(getSharedPreferences("native_week", MODE_PRIVATE).getString("payload", "") ?: "") }
         var overlay by remember { mutableStateOf(false) }
+        var splash by remember { mutableStateOf(true) }
+        var lastTab by remember { mutableStateOf(R.id.today) }
+        LaunchedEffect(Unit) {
+            delay(1150)
+            splash = false
+        }
         closeOverlay = { overlay = false }
 
         fun pick(id: Int) {
+            if (id == lastId) { overlay = false; return }
             lastId = id
             tab = id
             overlay = false
@@ -149,7 +166,6 @@ class MainActivity : ComponentActivity() {
                 web?.evaluateJavascript("window.__qhSetView && window.__qhSetView('$view')", null)
             }
         }
-        // JS 调用原生壳切换页面
         bridgePick = { id -> pick(id) }
 
         Scaffold(
@@ -157,67 +173,114 @@ class MainActivity : ComponentActivity() {
             bottomBar = { BottomBar(tab, pal) { pick(it) } }
         ) { inner ->
             Box(Modifier.fillMaxSize().padding(inner)) {
-                // 原生今日
-                AnimatedVisibility(
-                    visible = tab == R.id.today,
-                    enter = fadeIn(tween(180)) + slideInHorizontally(tween(220)) { it / 14 },
-                    exit = fadeOut(tween(120)) + slideOutHorizontally(tween(180)) { -it / 14 },
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    TodayScreen(payload, pal) { action ->
-                        overlay = true
-                        web?.evaluateJavascript(
-                            "window.__qhNativeTodayAction && window.__qhNativeTodayAction(" + JSONObject.quote(action) + ")",
-                            null
-                        )
-                    }
-                }
-                // 原生全周
-                AnimatedVisibility(
-                    visible = tab == R.id.week,
-                    enter = fadeIn(tween(180)) + slideInHorizontally(tween(220)) { it / 14 },
-                    exit = fadeOut(tween(120)) + slideOutHorizontally(tween(180)) { -it / 14 },
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    WeekScreen(weekPayload, pal) { action ->
-                        overlay = true
-                        web?.evaluateJavascript(
-                            "window.__qhNativeWeekAction && window.__qhNativeWeekAction(" + JSONObject.quote(action) + ")",
-                            null
-                        )
-                    }
-                }
-                // 原生工具
-                AnimatedVisibility(
-                    visible = tab == R.id.tools,
-                    enter = fadeIn(tween(180)) + slideInHorizontally(tween(220)) { it / 14 },
-                    exit = fadeOut(tween(120)) + slideOutHorizontally(tween(180)) { -it / 14 },
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    ToolsScreen(pal) { key ->
-                        // 浮层方式在 WebView 中打开工具弹层
-                        overlay = true
-                        web?.evaluateJavascript("window.__qhOpenTool && window.__qhOpenTool(" + JSONObject.quote(key) + ")", null)
-                    }
-                }
-                // WebView（全周 / 导出 / 我的，以及工具/详情浮层）：始终挂在视图树里，仅切换可见性
-                val webVisible = tab == R.id.export || tab == R.id.me || overlay
+                // WebView 常驻最底层（导出 / 我的）；浮层打开时升到最上层
                 AndroidView(
                     factory = { ctx -> web ?: WebView(ctx) },
-                    update = { it.visibility = if (webVisible) View.VISIBLE else View.INVISIBLE },
-                    modifier = Modifier.fillMaxSize()
+                    update = { /* always visible underneath; native pages cover it */ },
+                    modifier = Modifier.fillMaxSize().zIndex(if (overlay) 3f else 0f)
                 )
+                if (overlay) {
+                    // 浮层弹层打开时，点空白处关闭
+                    Box(Modifier.fillMaxSize().zIndex(2f).clickable {
+                        web?.evaluateJavascript("document.querySelector('.scrim') && document.querySelector('.scrim').click();", null)
+                    })
+                }
+                // 原生页面层
+                if (tab == R.id.today || tab == R.id.week || tab == R.id.tools) {
+                    val idx = when (tab) { R.id.today -> 0; R.id.week -> 1; else -> 2 }
+                    val lastIdx = when (lastTab) { R.id.today -> 0; R.id.week -> 1; else -> 2 }
+                    val dir = if (idx >= lastIdx) 1 else -1
+                    AnimatedContent(
+                        targetState = tab,
+                        transitionSpec = {
+                            (fadeIn(tween(200)) + slideInHorizontally(tween(260)) { dir * it / 10 }) togetherWith
+                                (fadeOut(tween(160)) + slideOutHorizontally(tween(220)) { -dir * it / 10 })
+                        },
+                        modifier = Modifier.fillMaxSize().zIndex(1f)
+                    ) { t ->
+                        Box(Modifier.fillMaxSize().background(pal.bg)) {
+                            when (t) {
+                                R.id.today -> TodayScreen(payload, pal) { action ->
+                                    overlay = true
+                                    web?.evaluateJavascript(
+                                        "window.__qhNativeTodayAction && window.__qhNativeTodayAction(" + JSONObject.quote(action) + ")",
+                                        null
+                                    )
+                                }
+                                R.id.week -> WeekScreen(weekPayload, pal) { action ->
+                                    overlay = true
+                                    web?.evaluateJavascript(
+                                        "window.__qhNativeWeekAction && window.__qhNativeWeekAction(" + JSONObject.quote(action) + ")",
+                                        null
+                                    )
+                                }
+                                R.id.tools -> ToolsScreen(pal) { key ->
+                                    overlay = true
+                                    web?.evaluateJavascript("window.__qhOpenTool && window.__qhOpenTool(" + JSONObject.quote(key) + ")", null)
+                                }
+                            }
+                        }
+                    }
+                }
+                // 启动动画
+                AnimatedVisibility(
+                    visible = splash,
+                    enter = fadeIn(tween(200)) + scaleIn(tween(500), initialScale = 0.86f),
+                    exit = fadeOut(tween(350)),
+                    modifier = Modifier.fillMaxSize().zIndex(5f)
+                ) {
+                    Box(Modifier.fillMaxSize().background(pal.primary), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                Modifier.size(88.dp).background(Color.White, RoundedCornerShape(22.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(painterResource(R.mipmap.ic_launcher), contentDescription = null,
+                                    modifier = Modifier.size(76.dp))
+                            }
+                            Spacer(Modifier.height(18.dp))
+                            Text("青禾课程表", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White, letterSpacing = 2.sp)
+                            Spacer(Modifier.height(6.dp))
+                            Text("MONET · MATERIAL 3", fontSize = 12.sp, color = Color.White.copy(alpha = .82f), letterSpacing = 2.sp)
+                        }
+                    }
+                }
             }
         }
 
-        // 桥回调：推送新的今日/全周数据
+        // 桥回调
         pushToday = { json -> payload = json }
         pushWeek = { json -> weekPayload = json }
+        pushTheme = { json -> pal = parsePal(json, pal) }
+        LaunchedEffect(tab) { lastTab = tab }
+    }
+
+    private fun parsePal(json: String, old: Pal): Pal {
+        return try {
+            val o = JSONObject(json)
+            fun c(key: String, def: Color): Color {
+                val h = o.optString(key, "")
+                if (h.length != 7 || !h.startsWith("#")) return def
+                return try { Color(0xFF000000L.or(h.substring(1).toLong(16)).toInt()) } catch (e: Exception) { def }
+            }
+            val dark = o.optBoolean("dark", false)
+            Pal(
+                bg = c("surface", old.bg), card = c("surfaceContainerLow", old.card),
+                done = c("surfaceContainer", old.done), text = c("onSurface", old.text),
+                muted = c("onSurfaceVariant", old.muted), primary = c("primary", old.primary),
+                onPrimary = c("onPrimary", old.onPrimary),
+                primaryContainer = c("primaryContainer", old.primaryContainer),
+                onPrimaryContainer = c("onPrimaryContainer", old.onPrimaryContainer),
+                tertiaryContainer = c("tertiaryContainer", old.tertiaryContainer),
+                dark = dark
+            )
+        } catch (e: Exception) { old }
     }
 
     private var bridgePick: ((Int) -> Unit)? = null
     private var pushToday: ((String) -> Unit)? = null
     private var pushWeek: ((String) -> Unit)? = null
+    private var pushTheme: ((String) -> Unit)? = null
     private var closeOverlay: (() -> Unit)? = null
 
     @Composable
@@ -229,8 +292,10 @@ class MainActivity : ComponentActivity() {
             Triple(R.id.tools, "工具", "≡"),
             Triple(R.id.me, "我的", "○")
         )
-        Surface(color = pal.card, shadowElevation = 8.dp, shape = RoundedCornerShape(26.dp),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp, top = 2.dp)) {
+        Surface(
+            color = pal.card, shadowElevation = 8.dp, shape = RoundedCornerShape(26.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp, top = 2.dp)
+        ) {
             Row(Modifier.fillMaxWidth().padding(4.dp)) {
                 items.forEach { (id, label, icon) ->
                     val on = selected == id
@@ -280,7 +345,7 @@ class MainActivity : ComponentActivity() {
             return try {
                 val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
                 c.connectTimeout = 6000; c.readTimeout = 8000
-                c.setRequestProperty("User-Agent", "QingheTimetable/4.7")
+                c.setRequestProperty("User-Agent", "QingheTimetable/5.0")
                 c.setRequestProperty("Accept", "application/json,text/plain,*/*")
                 if (c.responseCode != 200) return ""
                 val bo = java.io.ByteArrayOutputStream()
@@ -312,7 +377,7 @@ class MainActivity : ComponentActivity() {
         fun updateToday(json: String) {
             try {
                 getSharedPreferences("native_today", MODE_PRIVATE).edit().putString("payload", json).apply()
-                pushToday?.invoke(json)
+                runOnUiThread { pushToday?.invoke(json) }
             } catch (_: Exception) {}
         }
 
@@ -320,7 +385,15 @@ class MainActivity : ComponentActivity() {
         fun updateWeek(json: String) {
             try {
                 getSharedPreferences("native_week", MODE_PRIVATE).edit().putString("payload", json).apply()
-                pushWeek?.invoke(json)
+                runOnUiThread { pushWeek?.invoke(json) }
+            } catch (_: Exception) {}
+        }
+
+        @JavascriptInterface
+        fun updateTheme(json: String) {
+            try {
+                getSharedPreferences("native_theme", MODE_PRIVATE).edit().putString("payload", json).apply()
+                runOnUiThread { pushTheme?.invoke(json) }
             } catch (_: Exception) {}
         }
 
