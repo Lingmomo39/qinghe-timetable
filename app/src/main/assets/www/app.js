@@ -2,7 +2,7 @@
   'use strict';
 
   var LS = 'qh-timetable-v3';
-  var APP_VERSION = '4.1';
+  var APP_VERSION = '4.2';
   var REPO = 'Lingmomo39/qinghe-timetable';
   var LOCAL_QUOTES = [
     '今日事，今日毕。', '不积跬步，无以至千里。', '业精于勤，荒于嬉。', '读书破万卷，下笔如有神。',
@@ -468,8 +468,11 @@
       { act: 'check-update', t: '检查更新', d: '当前 v' + APP_VERSION + ' · 点击检查新版本' }
     ];
     s += '<div class="section-title">设置</div>';
+    if (window.AndroidBridge && window.AndroidBridge.openNativeToday) {
+      rows.push({ act: 'native-today', t: '原生界面 · 今日课表', d: '对比流畅度（Compose 原型）' });
+    }
     rows.forEach(function (r) {
-      s += '<button class="tile" data-act="' + (r.act === 'check-update' ? 'check-update' : 'tool') + '"' + (r.act === 'check-update' ? '' : ' data-v="' + r.act + '"') + '><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[r.act] || ICONS.info) + '</svg></div>' +
+      s += '<button class="tile" data-act="' + (r.act === 'check-update' ? 'check-update' : (r.act === 'native-today' ? 'native-today' : 'tool')) + '"' + (r.act === 'check-update' ? '' : ' data-v="' + r.act + '"') + '><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[r.act] || ICONS.info) + '</svg></div>' +
         '<div class="txt"><b>' + r.t + '</b><span>' + r.d + '</span></div>' +
         '<svg class="arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>';
     });
@@ -496,6 +499,9 @@
       fab.innerHTML = '<button class="fab" data-act="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>加课</button>';
     } else fab.innerHTML = '';
 
+    if (window.AndroidBridge && window.AndroidBridge.updateToday) {
+      try { window.AndroidBridge.updateToday(nativeTodayPayload()); } catch (e) {}
+    }
     if (window.AndroidBridge && window.AndroidBridge.updateWidget) {
       if (!render._w || Date.now() - render._w > 60000) {
         render._w = Date.now();
@@ -920,6 +926,32 @@
     save();
   }
 
+
+  function nativeTodayPayload() {
+    var day = state.day, real = isReal(day), m = nowMin();
+    var nowIdx = real ? periodNow() : -1, nextIdx = real ? nextPeriod() : -1;
+    var rows = PERIODS.map(function (p, i) {
+      var l = data.lessons[day + '-' + p.id];
+      var st = 'todo';
+      if (real && i < nowIdx) st = 'done';
+      if (real && i === nowIdx) st = 'now';
+      if (real && i === nextIdx) st = 'next';
+      return {
+        label: p.label, start: p.start, end: p.end,
+        name: l ? subN(l.subject) : '',
+        teacher: l ? (l.teacher || '') : '',
+        room: l ? (l.room || '') : '',
+        state: st, week: l && l.week ? l.week : ''
+      };
+    });
+    return JSON.stringify({
+      week: weekNo(), day: DAYN[day], date: md(dayDate(day)),
+      school: S.school, klass: S.klass,
+      now: nowIdx >= 0 ? PERIODS[nowIdx].label : '',
+      next: nextIdx >= 0 ? (PERIODS[nextIdx].label + ' ' + PERIODS[nextIdx].start) : '',
+      rows: rows
+    });
+  }
 
   function widgetPayload() {
     var day = state.day, real = isReal(day);
@@ -1832,6 +1864,9 @@
         loadQuote(true);
         break;
       case 'check-update': checkUpdate(false); break;
+      case 'native-today':
+        if (window.AndroidBridge && window.AndroidBridge.openNativeToday) window.AndroidBridge.openNativeToday();
+        break;
       case 'open-repo':
         if (window.AndroidBridge && window.AndroidBridge.openUrl) window.AndroidBridge.openUrl('https://github.com/' + REPO);
         else window.open('https://github.com/' + REPO, '_blank');

@@ -1,5 +1,18 @@
 # 更新日志
 
+## v4.2 · WebView 性能治理 + Compose 原生原型（2026-12-20）
+
+**WebView 侧性能**
+- 去掉无限循环的小点呼吸动画
+- 去掉常驻 `will-change` 图层
+- 大阴影全部压平为轻量投影
+- 今日列表加 `content-visibility: auto`（屏外条目跳过渲染）
+
+**Compose 原生原型（首屏）**
+- 接入 Kotlin + Compose BOM + Material3，保留 WebView 作为兜底
+- 新增原生「今日课表」页（`NativeToday.kt`）：用 LazyColumn 渲染节次、科目、老师、教室、当前状态
+- 数据由 WebView 通过 `updateToday` 桥推送，进入「我的 → 原生界面 · 今日课表」对比流畅度
+
 ## v4.1 · 恢复 4.0 签名 + 修复更新检查（2026-12-20）
 
 - **签名恢复为 4.0 那一套**：keystore 换成 `qinghe-release.p12`（证书 SHA256 `91:67:4A:76…`，与 4.0 APK 完全一致），可以直接覆盖安装 4.0，不用卸载

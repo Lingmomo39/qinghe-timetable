@@ -177,6 +177,23 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** 网页 → 原生壳：推送今日课表数据，并打开原生界面 */
+        @JavascriptInterface
+        public void updateToday(String json) {
+            try {
+                getSharedPreferences("native_today", MODE_PRIVATE).edit().putString("payload", json).apply();
+            } catch (Exception ignored) {
+            }
+        }
+
+        @JavascriptInterface
+        public void openNativeToday() {
+            try {
+                startActivity(new Intent(MainActivity.this, NativeToday.class));
+            } catch (Exception ignored) {
+            }
+        }
+
         /** 网页 → 系统：排上课提醒 */
         @JavascriptInterface
         public void scheduleReminders(String json) {
