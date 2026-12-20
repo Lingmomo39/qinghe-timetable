@@ -166,6 +166,24 @@ public class MainActivity extends Activity {
             UpdateDownloader.cancel();
         }
 
+        /** 请求「安装未知应用」权限 */
+        @JavascriptInterface
+        public void requestInstallPermission() {
+            UpdateDownloader.requestInstallPermission(MainActivity.this);
+        }
+
+        /** 重试安装已下载的包 */
+        @JavascriptInterface
+        public void retryInstall() {
+            UpdateDownloader.retryInstall(MainActivity.this);
+        }
+
+        /** 当前是否能安装 APK */
+        @JavascriptInterface
+        public boolean canInstall() {
+            return UpdateDownloader.canInstall(MainActivity.this);
+        }
+
         /** 网页 → 系统：用浏览器打开链接 */
         @JavascriptInterface
         public void openUrl(String url) {
@@ -244,7 +262,23 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (web != null) web.onResume();
+        if (web != null) {
+            web.onResume();
+            UpdateDownloader.resumePending(this, web);
+            notifyInstallPermission();
+        }
+    }
+
+    private long lastPermCheck = 0;
+    private void notifyInstallPermission() {
+        try {
+            if (web == null) return;
+            long now = System.currentTimeMillis();
+            if (now - lastPermCheck < 800) return;
+            lastPermCheck = now;
+            boolean can = UpdateDownloader.canInstall(this);
+            web.evaluateJavascript("window.__qhInstallPermission && window.__qhInstallPermission(" + (can ? "true" : "false") + ")", null);
+        } catch (Exception ignored) {}
     }
 
     @Override

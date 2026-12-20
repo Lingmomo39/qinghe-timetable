@@ -477,3 +477,10 @@ body::before {
 .qrow-top .qdel { flex: 0 0 34px; width: 34px; height: 34px; font-size: 14px; }
 .qrow-bottom select { flex: 1; }
 .qrow-bottom .btn { min-height: 36px; padding: 0 12px; }
+
+/* 更新：安装权限提示 */
+.upd-perm { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 12px; padding: 12px;
+  border-radius: 14px; background: #fff4e5; color: #7a4a12; font-size: 12.5px; line-height: 1.6; }
+.upd-perm[hidden] { display: none; }
+.upd-perm .btn { min-height: 34px; padding: 0 10px; font-size: 12.5px; }
+[data-dark="1"] .upd-perm { background: #3a2c18; color: #f3cf9c; }

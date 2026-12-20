@@ -2,7 +2,7 @@
   'use strict';
 
   var LS = 'qh-timetable-v3';
-  var APP_VERSION = '4.2';
+  var APP_VERSION = '4.3';
   var REPO = 'Lingmomo39/qinghe-timetable';
   var LOCAL_QUOTES = [
     '今日事，今日毕。', '不积跬步，无以至千里。', '业精于勤，荒于嬉。', '读书破万卷，下笔如有神。',
@@ -1559,6 +1559,7 @@
       '<div><span>更新至</span><b>' + esc(latest) + '</b></div>' +
       '<div class="upd-file">安装包 ' + esc(apk.name) + '</div></div>' +
       '<h3>本次更新</h3><div class="upd-notes">' + esc(notes) + '</div>' +
+      '<div class="upd-perm" id="updPerm" hidden></div>' +
       '<div class="upd-actions"><button class="btn tonal" id="updCancel" data-act="update-cancel">取消下载</button>' +
       '<button class="btn filled" id="updGo" data-act="update-go">下载安装</button></div></div>');
     if (window.AndroidBridge && window.AndroidBridge.downloadUpdate) startUpdateDownload();
@@ -1594,10 +1595,35 @@
     try { window.AndroidBridge.downloadUpdate(updState.url, updState.name); }
     catch (e) { setUpdateProgress(0, '下载失败：' + e.message); }
   }
+  function setPermNotice(show) {
+    var el = document.getElementById('updPerm');
+    if (!el) return;
+    el.hidden = !show;
+    if (show) {
+      el.innerHTML = '系统需要「安装未知应用」权限才能继续更新。' +
+        '<button class="btn text" data-act="update-perm-settings">去授权</button>' +
+        '<button class="btn text" data-act="update-retry-install">我已授权，继续安装</button>';
+    }
+  }
+  window.__qhInstallPermission = function (ok) {
+    var el = document.getElementById('updPerm');
+    if (!el) return;
+    if (ok) {
+      setPermNotice(false);
+      setUpdateProgress(100, '已获得安装权限，正在安装');
+    }
+  };
   window.__qhUpdate = function (pct, phase, msg) {
     if (!updState) return;
     pct = pct || 0;
-    if (phase === 'done') {
+    if (phase === 'need-permission') {
+      updState.phase = 'need-permission';
+      setUpdateProgress(100, '下载完成，等待安装权限');
+      var gp = document.getElementById('updGo');
+      if (gp) { gp.disabled = true; gp.textContent = '等待授权'; }
+      setPermNotice(true);
+    } else if (phase === 'done') {
+      setPermNotice(false);
       setUpdateProgress(100, '下载完成，正在安装');
       var go = document.getElementById('updGo');
       if (go) { go.disabled = true; go.textContent = '正在安装'; }
@@ -1877,6 +1903,17 @@
           else if (window.AndroidBridge && window.AndroidBridge.openUrl) window.AndroidBridge.openUrl(updState.url);
           else window.open(updState.url, '_blank');
         }
+        break;
+      case 'update-perm-settings':
+        if (window.AndroidBridge && window.AndroidBridge.requestInstallPermission) window.AndroidBridge.requestInstallPermission();
+        else toast('当前环境不支持');
+        break;
+      case 'update-retry-install':
+        if (window.AndroidBridge && window.AndroidBridge.retryInstall) {
+          var can = window.AndroidBridge.canInstall ? window.AndroidBridge.canInstall() : true;
+          if (!can) { toast('还没授权，请先去授权'); }
+          else window.AndroidBridge.retryInstall();
+        } else toast('当前环境不支持');
         break;
       case 'update-cancel':
         if (window.AndroidBridge && window.AndroidBridge.cancelUpdate) window.AndroidBridge.cancelUpdate();

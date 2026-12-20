@@ -17,18 +17,20 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
-/** 应用内更新：下载 APK 并回调进度，完成后拉起系统安装 */
+/** 应用内更新：下载 APK → 检查安装权限 → 拉起系统安装（权限不足时先引导授权，返回后自动续装） */
 public class UpdateDownloader {
 
     private static volatile boolean cancelled = false;
     private static Thread current;
+    private static File pendingApk;
+    private static WebView pendingWeb;
     private static final Handler UI = new Handler(Looper.getMainLooper());
 
     private static void js(final WebView web, final String code) {
         if (web == null) return;
         UI.post(new Runnable() {
             public void run() {
-                web.evaluateJavascript(code, null);
+                try { web.evaluateJavascript(code, null); } catch (Exception ignored) {}
             }
         });
     }
@@ -38,9 +40,31 @@ public class UpdateDownloader {
         if (current != null) current.interrupt();
     }
 
+    public static boolean canInstall(Context ctx) {
+        if (Build.VERSION.SDK_INT < 26) return true;
+        try { return ctx.getPackageManager().canRequestPackageInstalls(); } catch (Exception e) { return false; }
+    }
+
+    /** 请求“安装未知应用”权限；授权后会回到本 Activity，onResume 里续装 */
+    public static void requestInstallPermission(Context ctx) {
+        try {
+            Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + ctx.getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(i);
+        } catch (Exception e) {
+            try {
+                Intent i = new Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+            } catch (Exception ignored) {}
+        }
+    }
+
     public static void download(final Context ctx, final WebView web, final String url, final String fileName) {
         cancel();
         cancelled = false;
+        pendingWeb = web;
         current = new Thread(new Runnable() {
             public void run() {
                 HttpURLConnection c = null;
@@ -56,7 +80,7 @@ public class UpdateDownloader {
                         c.setInstanceFollowRedirects(false);
                         c.setConnectTimeout(15000);
                         c.setReadTimeout(40000);
-                        c.setRequestProperty("User-Agent", "QingheTimetable/3.6");
+                        c.setRequestProperty("User-Agent", "QingheTimetable/4.3");
                         int code = c.getResponseCode();
                         if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                             String loc = c.getHeaderField("Location");
@@ -78,9 +102,7 @@ public class UpdateDownloader {
                     long done = 0;
                     while ((n = in.read(buf)) > 0) {
                         if (cancelled) {
-                            in.close();
-                            fo.close();
-                            out.delete();
+                            in.close(); fo.close(); out.delete();
                             js(web, "window.__qhUpdate && window.__qhUpdate(0,'cancelled','')");
                             return;
                         }
@@ -94,8 +116,15 @@ public class UpdateDownloader {
                             }
                         }
                     }
-                    fo.close();
-                    in.close();
+                    fo.close(); in.close();
+
+                    // 下载完成，检查安装权限
+                    pendingApk = out;
+                    if (!canInstall(ctx)) {
+                        js(web, "window.__qhUpdate && window.__qhUpdate(100,'need-permission','')");
+                        requestInstallPermission(ctx);
+                        return;
+                    }
                     js(web, "window.__qhUpdate && window.__qhUpdate(100,'done','')");
                     install(ctx, out);
                 } catch (Exception e) {
@@ -109,13 +138,30 @@ public class UpdateDownloader {
         current.start();
     }
 
+    /** Activity 回到前台时调用：有下载好的包且已授权就继续安装 */
+    public static void resumePending(Context ctx, WebView web) {
+        if (pendingApk == null || !pendingApk.exists()) return;
+        if (!canInstall(ctx)) {
+            js(web, "window.__qhUpdate && window.__qhUpdate(100,'need-permission','')");
+            return;
+        }
+        File apk = pendingApk;
+        pendingApk = null;
+        js(web, "window.__qhUpdate && window.__qhUpdate(100,'done','')");
+        install(ctx, apk);
+    }
+
+    /** 直接安装已下载的包（用户点“重试安装”时调用） */
+    public static void retryInstall(Context ctx) {
+        if (pendingApk == null || !pendingApk.exists()) return;
+        if (!canInstall(ctx)) { requestInstallPermission(ctx); return; }
+        install(ctx, pendingApk);
+    }
+
     private static void install(Context ctx, File apk) {
         try {
             if (Build.VERSION.SDK_INT >= 26 && !ctx.getPackageManager().canRequestPackageInstalls()) {
-                Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:" + ctx.getPackageName()));
-                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                ctx.startActivity(i);
+                requestInstallPermission(ctx);
                 return;
             }
             Uri uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", apk);
@@ -123,7 +169,8 @@ public class UpdateDownloader {
             i.setDataAndType(uri, "application/vnd.android.package-archive");
             i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             ctx.startActivity(i);
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            js(pendingWeb, "window.__qhUpdate && window.__qhUpdate(100,'error','安装器打不开')");
         }
     }
 }
