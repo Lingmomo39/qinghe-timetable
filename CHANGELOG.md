@@ -1,5 +1,11 @@
 # 更新日志
 
+## v4.8 · 新图标（2026-12-20）
+
+- **应用图标更换**：使用新的蓝色书本/课表图标；生成 mipmap 各密度图标、`ic_launcher_foreground` 与自适应图标（Android 8+），同步更新网页 icon-192 / icon-512
+- 版本号 4.8 / versionCode 27
+
+
 ## v4.7 · 单一原生壳 + 底部导航统一（2026-12-20）
 
 - **不再一页一个 Activity**：`MainActivity` 改为 Kotlin Compose 单 Activity 壳，`NativeToday`、`NativeTools` 降级为可组合页面，删除独立 Activity 声明
