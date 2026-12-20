@@ -2,7 +2,7 @@
   'use strict';
 
   var LS = 'qh-timetable-v3';
-  var APP_VERSION = '4.8';
+  var APP_VERSION = '4.9';
   var REPO = 'Lingmomo39/qinghe-timetable';
   var LOCAL_QUOTES = [
     '今日事，今日毕。', '不积跬步，无以至千里。', '业精于勤，荒于嬉。', '读书破万卷，下笔如有神。',
@@ -504,6 +504,9 @@
     if (window.AndroidBridge && window.AndroidBridge.updateToday) {
       try { window.AndroidBridge.updateToday(nativeTodayPayload()); } catch (e) {}
     }
+    if (window.AndroidBridge && window.AndroidBridge.updateWeek) {
+      try { window.AndroidBridge.updateWeek(nativeWeekPayload()); } catch (e) {}
+    }
     if (window.AndroidBridge && window.AndroidBridge.updateWidget) {
       if (!render._w || Date.now() - render._w > 60000) {
         render._w = Date.now();
@@ -949,6 +952,30 @@
     return JSON.stringify({
       week: weekNo(), school: S.school, klass: S.klass,
       todayDay: todayDay(), days: days
+    });
+  }
+
+  function nativeWeekPayload() {
+    var dates = [];
+    for (var d = 1; d <= 5; d++) dates.push({ d: d, name: DAYN[d], date: md(dayDate(d)) });
+    var periods = PERIODS.map(function (p) { return { id: p.id, label: p.label, start: p.start }; });
+    var cells = {};
+    for (var c = 1; c <= 5; c++) {
+      PERIODS.forEach(function (p) {
+        var key = c + '-' + p.id, l = data.lessons[key];
+        if (!l) return;
+        cells[key] = {
+          short: subS(l.subject),
+          teacher: l.teacher || '',
+          color: subC(l.subject),
+          hidden: !!weekFiltered(l)
+        };
+      });
+    }
+    return JSON.stringify({
+      week: weekNo(), range: md(dayDate(1)) + ' – ' + md(dayDate(5)),
+      weekType: weekType() === 'odd' ? '单周' : '双周',
+      dates: dates, periods: periods, cells: cells
     });
   }
 
@@ -1870,6 +1897,14 @@
     if (state.moving) { state.moving = null; render(); return true; }
     return false;
   };
+  window.__qhNativeWeekAction = function (a) { try {
+    if (!a) return;
+    if (a === 'prev') { state.weekOffset -= 1; render(); return; }
+    if (a === 'next') { state.weekOffset += 1; render(); return; }
+    if (a === 'quick') { openQuickPanel(); return; }
+    if (a.indexOf('open:') === 0) { openDetail(a.slice(5)); return; }
+    if (a.indexOf('edit:') === 0) { openEdit(a.slice(5)); return; }
+  } catch (e) {} };
   window.__qhNativeTodayAction = function (a) { try {
     if (!a) return;
     if (a.indexOf('open:') === 0) { var k = a.slice(5); var d = +k.split('-')[0]; if (d >= 1 && d <= 5) state.day = d; openDetail(k); buzz(6); render(true); }

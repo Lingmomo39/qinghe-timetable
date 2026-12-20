@@ -136,6 +136,7 @@ class MainActivity : ComponentActivity() {
         val pal = remember { Pal() }
         var tab by remember { mutableStateOf(R.id.today) }
         var payload by remember { mutableStateOf(getSharedPreferences("native_today", MODE_PRIVATE).getString("payload", "") ?: "") }
+        var weekPayload by remember { mutableStateOf(getSharedPreferences("native_week", MODE_PRIVATE).getString("payload", "") ?: "") }
         var overlay by remember { mutableStateOf(false) }
         closeOverlay = { overlay = false }
 
@@ -143,8 +144,8 @@ class MainActivity : ComponentActivity() {
             lastId = id
             tab = id
             overlay = false
-            if (id == R.id.week || id == R.id.export || id == R.id.me) {
-                val view = when (id) { R.id.week -> "week"; R.id.export -> "export"; else -> "me" }
+            if (id == R.id.export || id == R.id.me) {
+                val view = if (id == R.id.export) "export" else "me"
                 web?.evaluateJavascript("window.__qhSetView && window.__qhSetView('$view')", null)
             }
         }
@@ -171,6 +172,21 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+                // 原生全周
+                AnimatedVisibility(
+                    visible = tab == R.id.week,
+                    enter = fadeIn(tween(180)) + slideInHorizontally(tween(220)) { it / 14 },
+                    exit = fadeOut(tween(120)) + slideOutHorizontally(tween(180)) { -it / 14 },
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    WeekScreen(weekPayload, pal) { action ->
+                        overlay = true
+                        web?.evaluateJavascript(
+                            "window.__qhNativeWeekAction && window.__qhNativeWeekAction(" + JSONObject.quote(action) + ")",
+                            null
+                        )
+                    }
+                }
                 // 原生工具
                 AnimatedVisibility(
                     visible = tab == R.id.tools,
@@ -185,7 +201,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 // WebView（全周 / 导出 / 我的，以及工具/详情浮层）：始终挂在视图树里，仅切换可见性
-                val webVisible = tab == R.id.week || tab == R.id.export || tab == R.id.me || overlay
+                val webVisible = tab == R.id.export || tab == R.id.me || overlay
                 AndroidView(
                     factory = { ctx -> web ?: WebView(ctx) },
                     update = { it.visibility = if (webVisible) View.VISIBLE else View.INVISIBLE },
@@ -194,14 +210,14 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // 桥回调：推送新的今日数据
-        pushToday = { json ->
-            payload = json
-        }
+        // 桥回调：推送新的今日/全周数据
+        pushToday = { json -> payload = json }
+        pushWeek = { json -> weekPayload = json }
     }
 
     private var bridgePick: ((Int) -> Unit)? = null
     private var pushToday: ((String) -> Unit)? = null
+    private var pushWeek: ((String) -> Unit)? = null
     private var closeOverlay: (() -> Unit)? = null
 
     @Composable
@@ -297,6 +313,14 @@ class MainActivity : ComponentActivity() {
             try {
                 getSharedPreferences("native_today", MODE_PRIVATE).edit().putString("payload", json).apply()
                 pushToday?.invoke(json)
+            } catch (_: Exception) {}
+        }
+
+        @JavascriptInterface
+        fun updateWeek(json: String) {
+            try {
+                getSharedPreferences("native_week", MODE_PRIVATE).edit().putString("payload", json).apply()
+                pushWeek?.invoke(json)
             } catch (_: Exception) {}
         }
 
