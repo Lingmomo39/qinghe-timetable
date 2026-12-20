@@ -65,7 +65,7 @@ data class Pal(
 class MainActivity : ComponentActivity() {
 
     private var web: WebView? = null
-    private var lastId: Int = R.id.web
+    private var lastId: Int = R.id.today
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -262,7 +262,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun httpGet(url: String): String {
             return try {
-                val c = java.net.HttpURLConnection(java.net.URL(url).openConnection())
+                val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
                 c.connectTimeout = 6000; c.readTimeout = 8000
                 c.setRequestProperty("User-Agent", "QingheTimetable/4.7")
                 c.setRequestProperty("Accept", "application/json,text/plain,*/*")
