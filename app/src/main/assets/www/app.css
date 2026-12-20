@@ -28,6 +28,8 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { background: var(--md-surface); }
 html, body { margin: 0; height: 100%; width: 100%; overflow-x: hidden; }
+body.native-shell { overscroll-behavior: none; }
+body.native-shell #view { -webkit-overflow-scrolling: touch; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   font-family: var(--font); background: transparent; color: var(--md-on-surface);
@@ -243,7 +245,8 @@ body::before {
 .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
   background: rgba(252,253,255,.985);
   border-radius: var(--r-xl) var(--r-xl) 0 0; padding: 8px 20px calc(20px + var(--safe-b));
-  max-height: 88dvh; overflow-y: auto; border-top: 1px solid rgba(255,255,255,.85);
+  max-height: 88vh; max-height: 88dvh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  border-top: 1px solid rgba(255,255,255,.85); overscroll-behavior: contain;
   box-shadow: 0 -4px 16px rgba(0,0,0,.14); animation: sheetIn .22s var(--ease-m3); }
 .sheet.closing { animation: sheetOut .22s var(--ease-m3) forwards; }
 @keyframes sheetIn { from { transform: translateY(60px); opacity: .4 } to { transform: none; opacity: 1 } }
@@ -259,6 +262,9 @@ body::before {
 .form .line { display: flex; gap: 10px; }
 .form .line > * { flex: 1; }
 .flabel { font-size: 12px; color: var(--md-on-surface-variant); margin-bottom: 5px; display: block; }
+
+/* ---------- 卡片 ---------- */
+.card { background: var(--md-surface-container-low); border-radius: var(--r-lg); padding: 16px; }
 
 /* ---------- 设置 / 列表块 ---------- */
 .tile { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; text-align: left;
@@ -394,6 +400,17 @@ body::before {
   border-bottom-color: rgba(255,255,255,.10);
 }
 [data-dark="1"] .sheet { background: rgba(22,27,36,.97); border-top-color: rgba(255,255,255,.14); }
+[data-dark="1"] .card { background: rgba(255,255,255,.06); }
+[data-dark="1"] input, [data-dark="1"] select, [data-dark="1"] textarea { background: rgba(255,255,255,.08); color: var(--md-on-surface); }
+[data-dark="1"] input::placeholder, [data-dark="1"] textarea::placeholder { color: var(--md-on-surface-variant); opacity: .8; }
+[data-dark="1"] .modebar { background: rgba(255,255,255,.07); }
+[data-dark="1"] .btn.tonal { background: rgba(255,255,255,.12); color: var(--md-on-surface); }
+[data-dark="1"] .btn.outlined { border-color: rgba(255,255,255,.28); }
+[data-dark="1"] .tile:active { background: rgba(255,255,255,.12); }
+[data-dark="1"] .qbtn { background: rgba(255,255,255,.10); color: var(--md-on-surface); }
+[data-dark="1"] .chiprow button, [data-dark="1"] .chipwrap button { background: rgba(255,255,255,.08); color: var(--md-on-surface); }
+[data-dark="1"] .switchrow { color: var(--md-on-surface-variant); }
+
 [data-dark="1"] .tool { background: linear-gradient(152deg, rgba(255,255,255,.10), rgba(255,255,255,.045)); }
 [data-dark="1"] .hero-pill { background: linear-gradient(152deg, rgba(255,255,255,.11), rgba(255,255,255,.05)); }
 [data-dark="1"] .tool .ico, [data-dark="1"] .hero-pill .menu { background: rgba(255,255,255,.07); }
@@ -435,10 +452,10 @@ body::before {
 
 /* 三种模式切换 */
 .modebar { display: flex; gap: 4px; margin-top: 12px; padding: 4px;
-  background: #f2f2f2; border-radius: 999px; }
+  background: var(--md-surface-container); border-radius: 999px; }
 .modebar button { flex: 1; min-height: 44px; border-radius: 999px; font-size: 14px; font-weight: 600;
-  color: #4a4a4a; text-align: center; transition: background .2s, color .2s; }
-.modebar button.on { background: #1f6b3a; color: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.16); }
+  color: var(--md-on-surface-variant); text-align: center; transition: background .2s, color .2s; }
+.modebar button.on { background: var(--md-primary); color: var(--md-on-primary); box-shadow: 0 2px 10px rgba(0,0,0,.16); }
 
 /* 快捷编辑按钮 */
 .qbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px;
@@ -480,5 +497,11 @@ body::before {
 
 /* 原生壳（Compose）下：隐藏网页底部导航，给原生导航条留出空间 */
 body.native-shell .navbar { display: none !important; }
-body.native-shell .view { padding-bottom: calc(104px + var(--safe-b)); }
-body.native-shell .sheet { bottom: 0; }
+body.native-shell .view { padding-bottom: calc(92px + var(--safe-b)); }
+body.native-shell .sheet { bottom: 0; padding-bottom: calc(24px + var(--safe-b)); }
+body.native-shell .sheet .btnrow:last-child { margin-bottom: 6px; }
+
+/* 原生页之上打开的弹层：WebView 透明，透出下面的原生页面 */
+html.sheet-over-native, html.sheet-over-native body { background: transparent !important; }
+html.sheet-over-native body::before { display: none; }
+html.sheet-over-native #app, html.sheet-over-native .snackbar { visibility: hidden; }

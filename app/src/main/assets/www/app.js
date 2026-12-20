@@ -191,10 +191,16 @@
     scrim.classList.remove('closing');
     sheet.innerHTML = '<div class="grab"></div>' + html;
     sheet.hidden = false; scrim.hidden = false; sheet.scrollTop = 0;
+    var overNative = state.view === 'today' || state.view === 'week' || state.view === 'tools';
+    document.body.classList.toggle('sheet-over-native', overNative);
+    document.documentElement.classList.toggle('sheet-over-native', overNative);
+    try { if (window.AndroidBridge && window.AndroidBridge.showToolOverlay) window.AndroidBridge.showToolOverlay(overNative); } catch (e) {}
   }
   function closeSheet() {
     if (sheet.hidden) return;
     setTimeout(function () {
+      document.body.classList.remove('sheet-over-native');
+      document.documentElement.classList.remove('sheet-over-native');
       try { if (window.AndroidBridge && window.AndroidBridge.hideToolOverlay) window.AndroidBridge.hideToolOverlay(); } catch (e) {}
     }, 230);
     sheet.classList.add('closing');
@@ -210,6 +216,9 @@
   }
   var snackTimer;
   function toast(msg) {
+    if (window.AndroidBridge && window.AndroidBridge.showToast) {
+      try { window.AndroidBridge.showToast(String(msg)); return; } catch (e) {}
+    }
     snack.textContent = msg; snack.hidden = false;
     clearTimeout(snackTimer);
     snackTimer = setTimeout(function () { snack.hidden = true; }, 2200);
@@ -492,28 +501,38 @@
   /* ---------------- 渲染 ---------------- */
   var lastView = null;
   function render(keepScroll) {
-    var html = state.view === 'today' ? vToday() : state.view === 'week' ? vWeek() :
-      state.view === 'export' ? vExport() : state.view === 'tools' ? vTools() : vMe();
+    var shellNative = document.body.classList.contains('native-shell') &&
+      (state.view === 'today' || state.view === 'week' || state.view === 'tools');
     var view = document.getElementById('view');
     if (!view) return;
-    view.innerHTML = '<div class="page ' + (state.navDir || '') + '">' + quoteBar() + html + '</div>';
-    state.navDir = '';
+    if (!shellNative) {
+      var html = state.view === 'today' ? vToday() : state.view === 'week' ? vWeek() :
+        state.view === 'export' ? vExport() : state.view === 'tools' ? vTools() : vMe();
+      view.innerHTML = '<div class="page ' + (state.navDir || '') + '">' + quoteBar() + html + '</div>';
+      state.navDir = '';
 
-    Array.prototype.forEach.call(document.querySelectorAll('.nav'), function (n) {
-      n.classList.toggle('on', n.getAttribute('data-go') === state.view);
-    });
-    updateNavIndicator();
+      Array.prototype.forEach.call(document.querySelectorAll('.nav'), function (n) {
+        n.classList.toggle('on', n.getAttribute('data-go') === state.view);
+      });
+      updateNavIndicator();
 
-    var fab = document.getElementById('fabHost');
-    if (state.view === 'today' || state.view === 'week') {
-      fab.innerHTML = '<button class="fab" data-act="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>加课</button>';
-    } else fab.innerHTML = '';
+      var fab = document.getElementById('fabHost');
+      if (state.view === 'today' || state.view === 'week') {
+        fab.innerHTML = '<button class="fab" data-act="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>加课</button>';
+      } else fab.innerHTML = '';
+    }
 
     if (window.AndroidBridge && window.AndroidBridge.updateToday) {
-      try { window.AndroidBridge.updateToday(nativeTodayPayload()); } catch (e) {}
+      try {
+        var pToday = nativeTodayPayload();
+        if (pToday !== render._t) { render._t = pToday; window.AndroidBridge.updateToday(pToday); }
+      } catch (e) {}
     }
     if (window.AndroidBridge && window.AndroidBridge.updateWeek) {
-      try { window.AndroidBridge.updateWeek(nativeWeekPayload()); } catch (e) {}
+      try {
+        var pWeek = nativeWeekPayload();
+        if (pWeek !== render._w2) { render._w2 = pWeek; window.AndroidBridge.updateWeek(pWeek); }
+      } catch (e) {}
     }
     if (window.AndroidBridge && window.AndroidBridge.updateWidget) {
       if (!render._w || Date.now() - render._w > 60000) {
@@ -521,8 +540,8 @@
         try { window.AndroidBridge.updateWidget(widgetPayload()); } catch (e) {}
       }
     }
-    if (state.view === 'export') requestAnimationFrame(drawPreview);
-    if (!keepScroll && lastView !== state.view) {
+    if (!shellNative && state.view === 'export') requestAnimationFrame(drawPreview);
+    if (!shellNative && !keepScroll && lastView !== state.view) {
       var toTop = function () { try { window.scrollTo(0, 0); } catch (e) {} };
       toTop();
       requestAnimationFrame(toTop);
@@ -1856,7 +1875,7 @@
   var GUIDE_PAGES = [
     { art: '\u{1F4C5}', t: '今日课表一眼看清', d: '按节次从上到下排好，正在上的课高亮，下一节还会告诉你还剩几分钟。左右箭头切周次。' },
     { art: '\u{1F3A8}', t: '导出成一张漂亮的海报', d: '粉色卡通课表可以存成 PNG、PDF、Word 或 Excel，打印出来贴墙上、发给同学都行。' },
-    { art: '\u{1F9F0}', t: '还有 12 个小工具', d: '搜索、统计、番茄钟、作业清单、考试倒计时、备份……在「工具」里都能找到。' }
+    { art: '\u{1F9F0}', t: '还有 34 个小工具', d: '搜索、统计、番茄钟、作业清单、考试倒计时、备份……在「工具」里都能找到。' }
   ];
 
   function openGuide(start) {
@@ -1870,6 +1889,9 @@
       el.id = 'onboard';
       document.body.appendChild(el);
     }
+    document.body.classList.add('sheet-over-native');
+    document.documentElement.classList.add('sheet-over-native');
+    try { if (window.AndroidBridge && window.AndroidBridge.showToolOverlay) window.AndroidBridge.showToolOverlay(true); } catch (e) {}
     el.innerHTML = '<div class="art"><div class="blob">' + p.art + '</div></div>' +
       '<h2>' + p.t + '</h2><p>' + p.d + '</p>' +
       '<div class="dots">' + GUIDE_PAGES.map(function (_, k) { return '<i class="' + (k === i ? 'on' : '') + '"></i>'; }).join('') + '</div>' +
@@ -1908,9 +1930,28 @@
     state.navDir = toI === fromI ? '' : (toI > fromI ? 'fwd' : 'back');
     state.view = v; render();
   };
+  // 原生壳切到原生页时，只同步视图名（不重绘网页 DOM，省性能）
+  window.__qhSetNativeView = function (v) {
+    if (VIEWS.indexOf(v) < 0) return;
+    if (!sheet.hidden) { sheet.hidden = true; scrim.hidden = true; sheet.classList.remove('closing'); scrim.classList.remove('closing'); state.editing = null; }
+    state.moving = null;
+    state.view = v;
+  };
+  // 原生壳关闭弹层时立即收起（不做退场动画，避免壳已经切换后还残留）
+  window.__qhCloseOverlayNow = function () {
+    if (sheet.hidden) return;
+    sheet.hidden = true; scrim.hidden = true;
+    sheet.classList.remove('closing'); scrim.classList.remove('closing');
+    document.body.classList.remove('sheet-over-native');
+    document.documentElement.classList.remove('sheet-over-native');
+    state.editing = null;
+    var el = document.getElementById('onboard');
+    if (el) el.remove();
+  };
   // 原生返回键：有弹层先关，否则交给壳处理
   window.__qhHandleBack = function () {
     if (!sheet.hidden) { closeSheet(); return true; }
+    if (document.getElementById('onboard')) { finishGuide(); return true; }
     if (state.moving) { state.moving = null; render(); return true; }
     return false;
   };
@@ -2390,6 +2431,11 @@
     S.guided = true; save();
     var el = document.getElementById('onboard');
     if (el) { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; setTimeout(function () { el.remove(); }, 320); }
+    document.body.classList.remove('sheet-over-native');
+    document.documentElement.classList.remove('sheet-over-native');
+    setTimeout(function () {
+      try { if (window.AndroidBridge && window.AndroidBridge.hideToolOverlay) window.AndroidBridge.hideToolOverlay(); } catch (e) {}
+    }, 220);
     render();
   }
 
@@ -2457,13 +2503,19 @@
     initNavDrag();
 
     var splash = document.getElementById('splash');
-    setTimeout(function () {
-      splash.classList.add('hide');
+    var inShell = document.body.classList.contains('native-shell');
+    if (inShell && splash) { splash.remove(); splash = null; }
+    if (splash) {
       setTimeout(function () {
-        splash.remove();
-        if (!S.guided) openGuide(0);
-      }, 520);
-    }, 1050);
+        splash.classList.add('hide');
+        setTimeout(function () {
+          splash.remove();
+          if (!S.guided) openGuide(0);
+        }, 520);
+      }, 1050);
+    } else if (!S.guided) {
+      setTimeout(function () { if (!S.guided && document.getElementById('view')) openGuide(0); }, 100);
+    }
 
     loadQuote(false);
     setInterval(function () { loadQuote(true); }, 3600 * 1000);
@@ -2479,6 +2531,6 @@
   // 兜底自愈：如果页面被外部（错误覆盖层/异常）清空，重新渲染一次
   setInterval(function () {
     var v = document.getElementById('view');
-    if (v && !v.innerHTML.trim()) { try { render(true); } catch (e) {} }
+    if (v && v.childElementCount === 0) { try { render(true); } catch (e) {} }
   }, 4000);
 })();

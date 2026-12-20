@@ -23,7 +23,7 @@ fun WeekScreen(payload: String, pal: Pal, onAction: (String) -> Unit) {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, 24.dp),
+        contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, 96.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         item {

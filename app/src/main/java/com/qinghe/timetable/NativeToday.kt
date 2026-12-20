@@ -27,7 +27,7 @@ fun TodayScreen(payload: String, pal: Pal, onAction: (String) -> Unit) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 96.dp),
+            contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 110.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {

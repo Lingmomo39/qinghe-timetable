@@ -21,9 +21,9 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -42,14 +42,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import kotlinx.coroutines.delay
@@ -72,11 +70,27 @@ data class Pal(
     val dark: Boolean = false
 )
 
-/** 单 Activity 原生壳：原生今日/全周/工具 + WebView（导出/我的/弹层）共用底部导航。 */
+/**
+ * 单 Activity 原生壳：
+ * 原生 今日 / 全周 / 工具 由 Compose 绘制；导出 / 我的 / 弹层由下层 WebView 绘制（仅在需要时显示），
+ * 底部导航由 Compose 覆盖在 WebView 之上，切页只切换显示层，不新建 Activity。
+ */
 class MainActivity : ComponentActivity() {
 
     private var web: WebView? = null
     private var lastId: Int = R.id.today
+    private var webReady = false
+    private var wvBg = 0
+    private val pendingJs = ArrayDeque<String>()
+
+    // 壳状态（提升到 Activity，便于 WebView 层同步布局）
+    private var tab by mutableStateOf(R.id.today)
+    private var overlay by mutableStateOf(false)
+    private var overlayOverNative by mutableStateOf(false)
+    private var splashOn by mutableStateOf(true)
+    private var payloadState by mutableStateOf("")
+    private var weekState by mutableStateOf("")
+    private var themeState by mutableStateOf("")
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -87,7 +101,7 @@ class MainActivity : ComponentActivity() {
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
 
-        web = WebView(this).apply {
+        val wv = WebView(this).apply {
             setBackgroundColor(AColor.parseColor("#F8F9FD"))
             overScrollMode = View.OVER_SCROLL_NEVER
             settings.apply {
@@ -109,6 +123,16 @@ class MainActivity : ComponentActivity() {
                     try { Log.i("QingheWeb", msg.message() + " @" + msg.lineNumber() + " " + msg.sourceId()) } catch (_: Exception) {}
                     return true
                 }
+
+                // WebView 默认不弹 alert / confirm / prompt，这里用原生对话框接管（分享码导入、记进度、清空课程会用到）
+                override fun onJsAlert(view: WebView, url: String, message: String, result: android.webkit.JsResult): Boolean =
+                    showJsDialog(message, null, false, result)
+
+                override fun onJsConfirm(view: WebView, url: String, message: String, result: android.webkit.JsResult): Boolean =
+                    showJsDialog(message, null, true, result)
+
+                override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String, result: android.webkit.JsPromptResult): Boolean =
+                    showJsDialog(message, defaultValue, true, result)
             }
             webViewClient = object : WebViewClientCompat() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
@@ -118,142 +142,223 @@ class MainActivity : ComponentActivity() {
 
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
+                    webReady = true
                     view.evaluateJavascript("document.body.classList.add('native-shell');", null)
+                    while (pendingJs.isNotEmpty()) view.evaluateJavascript(pendingJs.removeFirst(), null)
                 }
             }
+            visibility = View.INVISIBLE
             loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
         }
+        web = wv
+        payloadState = getSharedPreferences("native_today", MODE_PRIVATE).getString("payload", "") ?: ""
+        weekState = getSharedPreferences("native_week", MODE_PRIVATE).getString("payload", "") ?: ""
+        themeState = getSharedPreferences("native_theme", MODE_PRIVATE).getString("payload", "") ?: ""
 
         if (Build.VERSION.SDK_INT < 29
             && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 1001)
         }
 
+        // Compose 单壳：原生页面在底层，WebView 层按需盖在其上，底部导航再盖在最上层。
+        // 只用一个 setContent，避免手动挂 ComposeView 时缺少 ViewTree 所有者导致启动闪退。
         setContent { Shell() }
+
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                web?.evaluateJavascript("(function(){try{return !!(window.__qhHandleBack && window.__qhHandleBack())}catch(e){return false}})()") { r ->
+                if (!webReady) {
+                    if (lastId != R.id.today) pick(R.id.today) else finish()
+                    return
+                }
+                web?.evaluateJavascript(
+                    "(function(){try{return !!(window.__qhHandleBack && window.__qhHandleBack())}catch(e){return false}})()"
+                ) { r ->
                     if (r != "true") {
-                        if (lastId != R.id.today) bridgePick?.invoke(R.id.today) else finish()
+                        if (lastId != R.id.today) pick(R.id.today)
+                        else if (overlay) {
+                            overlay = false
+                            overlayOverNative = false
+                            runJs("window.__qhCloseOverlayNow && window.__qhCloseOverlayNow()")
+                        } else finish()
                     }
                 }
             }
         })
     }
 
+    /** 处理 JS 的 alert / confirm / prompt，返回 true 表示已接管 */
+    private fun showJsDialog(message: String, input: String?, isConfirm: Boolean, result: android.webkit.JsResult): Boolean {
+        val isPrompt = result is android.webkit.JsPromptResult
+        val builder = android.app.AlertDialog.Builder(this)
+            .setTitle("提示")
+            .setMessage(message)
+        var edit: android.widget.EditText? = null
+        if (isPrompt) {
+            edit = android.widget.EditText(this).apply {
+                setText(input ?: "")
+                setSingleLine(true)
+            }
+            builder.setView(edit)
+        }
+        val okText = if (isConfirm || isPrompt) "确定" else "知道了"
+        builder.setPositiveButton(okText) { _, _ ->
+            if (result is android.webkit.JsPromptResult) result.confirm(edit?.text?.toString() ?: "")
+            else result.confirm()
+        }
+        builder.setOnCancelListener {
+            if (result is android.webkit.JsPromptResult) result.cancel() else result.cancel()
+        }
+        if (isConfirm || isPrompt) {
+            builder.setNegativeButton("取消") { _, _ ->
+                if (result is android.webkit.JsPromptResult) result.cancel() else result.cancel()
+            }
+        }
+        try { builder.show() } catch (_: Exception) { result.cancel() }
+        return true
+    }
+
+    /** 底部导航 / 桥切换页面 */
+    private fun pick(id: Int) {
+        val wasOverlay = overlay
+        if (id == lastId && !wasOverlay) return
+        lastId = id
+        tab = id
+        overlay = false
+        overlayOverNative = false
+        if (wasOverlay && id != R.id.export && id != R.id.me) {
+            runJs("window.__qhCloseOverlayNow && window.__qhCloseOverlayNow()")
+        }
+        // 只有「导出 / 我的」由网页渲染；原生页只同步当前视图名，不重绘网页 DOM
+        if (id == R.id.export || id == R.id.me) {
+            val v = if (id == R.id.export) "export" else "me"
+            runJs("window.__qhSetView && window.__qhSetView('$v')")
+        } else {
+            val v = when (id) { R.id.today -> "today"; R.id.week -> "week"; else -> "tools" }
+            runJs("window.__qhSetNativeView && window.__qhSetNativeView('$v')")
+        }
+    }
+
+    /** 执行 JS：页面未就绪时先排队，加载完成后按顺序执行 */
+    private fun runJs(code: String) {
+        runOnUiThread {
+            val w = web ?: return@runOnUiThread
+            if (!webReady) {
+                if (pendingJs.size < 40) pendingJs.add(code)
+            } else {
+                w.evaluateJavascript(code, null)
+            }
+        }
+    }
+
+    /** 同步 WebView 层的可见性和背景（主线程调用） */
+    private fun syncWeb() {
+        val wv = web ?: return
+        val show = !splashOn && (tab == R.id.export || tab == R.id.me || overlay)
+        if (show) {
+            val wantBg = if (overlay && overlayOverNative) 0 else AColor.parseColor("#F8F9FD")
+            if (wvBg != wantBg) {
+                wvBg = wantBg
+                wv.setBackgroundColor(wantBg)
+            }
+            if (wv.visibility != View.VISIBLE) {
+                wv.visibility = View.VISIBLE
+                wv.requestLayout()
+                wv.invalidate()
+            }
+        } else if (wv.visibility != View.INVISIBLE) {
+            wv.visibility = View.INVISIBLE
+        }
+    }
+
     @Composable
     private fun Shell() {
-        var pal by remember { mutableStateOf(Pal()) }
-        var tab by remember { mutableStateOf(R.id.today) }
-        var payload by remember { mutableStateOf(getSharedPreferences("native_today", MODE_PRIVATE).getString("payload", "") ?: "") }
-        var weekPayload by remember { mutableStateOf(getSharedPreferences("native_week", MODE_PRIVATE).getString("payload", "") ?: "") }
-        var overlay by remember { mutableStateOf(false) }
-        var splash by remember { mutableStateOf(true) }
-        var lastTab by remember { mutableStateOf(R.id.today) }
+        val pal = remember(themeState) { parsePal(themeState, Pal()) }
+        val payload = payloadState
+        val weekPayload = weekState
         LaunchedEffect(Unit) {
-            delay(1150)
-            splash = false
+            delay(1050)
+            splashOn = false
         }
-        closeOverlay = { overlay = false }
+        SideEffect { syncWeb() }
 
-        fun pick(id: Int) {
-            if (id == lastId) { overlay = false; return }
-            lastId = id
-            tab = id
-            overlay = false
-            if (id == R.id.export || id == R.id.me) {
-                val view = if (id == R.id.export) "export" else "me"
-                web?.evaluateJavascript("window.__qhSetView && window.__qhSetView('$view')", null)
-            }
-        }
-        bridgePick = { id -> pick(id) }
-
-        Scaffold(
-            containerColor = pal.bg,
-            bottomBar = { BottomBar(tab, pal) { pick(it) } }
-        ) { inner ->
-            Box(Modifier.fillMaxSize().padding(inner)) {
-                // WebView 常驻最底层（导出 / 我的）；浮层打开时升到最上层
-                AndroidView(
-                    factory = { ctx -> web ?: WebView(ctx) },
-                    update = { /* always visible underneath; native pages cover it */ },
-                    modifier = Modifier.fillMaxSize().zIndex(if (overlay) 3f else 0f)
-                )
-                if (overlay) {
-                    // 浮层弹层打开时，点空白处关闭
-                    Box(Modifier.fillMaxSize().zIndex(2f).clickable {
-                        web?.evaluateJavascript("document.querySelector('.scrim') && document.querySelector('.scrim').click();", null)
-                    })
-                }
-                // 原生页面层
-                if (tab == R.id.today || tab == R.id.week || tab == R.id.tools) {
-                    val idx = when (tab) { R.id.today -> 0; R.id.week -> 1; else -> 2 }
-                    val lastIdx = when (lastTab) { R.id.today -> 0; R.id.week -> 1; else -> 2 }
-                    val dir = if (idx >= lastIdx) 1 else -1
-                    AnimatedContent(
-                        targetState = tab,
-                        transitionSpec = {
-                            (fadeIn(tween(200)) + slideInHorizontally(tween(260)) { dir * it / 10 }) togetherWith
-                                (fadeOut(tween(160)) + slideOutHorizontally(tween(220)) { -dir * it / 10 })
-                        },
-                        modifier = Modifier.fillMaxSize().zIndex(1f)
-                    ) { t ->
-                        Box(Modifier.fillMaxSize().background(pal.bg)) {
-                            when (t) {
-                                R.id.today -> TodayScreen(payload, pal) { action ->
-                                    overlay = true
-                                    web?.evaluateJavascript(
-                                        "window.__qhNativeTodayAction && window.__qhNativeTodayAction(" + JSONObject.quote(action) + ")",
-                                        null
-                                    )
-                                }
-                                R.id.week -> WeekScreen(weekPayload, pal) { action ->
-                                    overlay = true
-                                    web?.evaluateJavascript(
-                                        "window.__qhNativeWeekAction && window.__qhNativeWeekAction(" + JSONObject.quote(action) + ")",
-                                        null
-                                    )
-                                }
-                                R.id.tools -> ToolsScreen(pal) { key ->
-                                    overlay = true
-                                    web?.evaluateJavascript("window.__qhOpenTool && window.__qhOpenTool(" + JSONObject.quote(key) + ")", null)
-                                }
+        Box(Modifier.fillMaxSize().background(pal.bg)) {
+            // 原生页面层（导出 / 我的 时由 WebView 覆盖）
+            if (tab == R.id.today || tab == R.id.week || tab == R.id.tools) {
+                val idx = when (tab) { R.id.today -> 0; R.id.week -> 1; else -> 2 }
+                val lastIdx = when (lastTabHolder) { R.id.today -> 0; R.id.week -> 1; else -> 2 }
+                val dir = if (idx >= lastIdx) 1 else -1
+                AnimatedContent(
+                    targetState = tab,
+                    transitionSpec = {
+                        (fadeIn(tween(180)) + slideInHorizontally(tween(240)) { dir * it / 14 }) togetherWith
+                            (fadeOut(tween(140)) + slideOutHorizontally(tween(200)) { -dir * it / 14 })
+                    },
+                    modifier = Modifier.fillMaxSize()
+                ) { t ->
+                    Box(Modifier.fillMaxSize().background(pal.bg)) {
+                        when (t) {
+                            R.id.today -> TodayScreen(payload, pal) { action ->
+                                runJs(
+                                    "window.__qhNativeTodayAction && window.__qhNativeTodayAction(" +
+                                        JSONObject.quote(action) + ")"
+                                )
+                            }
+                            R.id.week -> WeekScreen(weekPayload, pal) { action ->
+                                runJs(
+                                    "window.__qhNativeWeekAction && window.__qhNativeWeekAction(" +
+                                        JSONObject.quote(action) + ")"
+                                )
+                            }
+                            R.id.tools -> ToolsScreen(pal) { key ->
+                                runJs("window.__qhOpenTool && window.__qhOpenTool(" + JSONObject.quote(key) + ")")
                             }
                         }
                     }
                 }
-                // 启动动画
-                AnimatedVisibility(
-                    visible = splash,
-                    enter = fadeIn(tween(200)) + scaleIn(tween(500), initialScale = 0.86f),
-                    exit = fadeOut(tween(350)),
-                    modifier = Modifier.fillMaxSize().zIndex(5f)
-                ) {
-                    Box(Modifier.fillMaxSize().background(pal.primary), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(
-                                Modifier.size(88.dp).background(Color.White, RoundedCornerShape(22.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Image(painterResource(R.drawable.ic_splash), contentDescription = null,
-                                    modifier = Modifier.size(76.dp))
-                            }
-                            Spacer(Modifier.height(18.dp))
-                            Text("青禾课程表", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White, letterSpacing = 2.sp)
-                            Spacer(Modifier.height(6.dp))
-                            Text("MONET · MATERIAL 3", fontSize = 12.sp, color = Color.White.copy(alpha = .82f), letterSpacing = 2.sp)
+            }
+
+            // WebView 层：导出 / 我的 / 弹层时有效（显示与位置由 syncWeb 控制）
+            AndroidView(
+                factory = { ctx -> web ?: WebView(ctx) },
+                update = { },
+                modifier = Modifier.fillMaxSize().zIndex(1f)
+            )
+
+            // 底部导航（弹层打开或启动时隐藏）
+            if (!overlay && !splashOn) {
+                Box(Modifier.fillMaxSize().zIndex(2f), contentAlignment = Alignment.BottomCenter) {
+                    BottomBar(tab, pal) { pick(it) }
+                }
+            }
+
+            // 启动动画
+            AnimatedVisibility(
+                visible = splashOn,
+                enter = fadeIn(tween(180)) + scaleIn(tween(460), initialScale = 0.88f),
+                exit = fadeOut(tween(320)),
+                modifier = Modifier.fillMaxSize().zIndex(5f)
+            ) {
+                Box(Modifier.fillMaxSize().background(pal.primary), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            Modifier.size(88.dp).background(Color.White, RoundedCornerShape(22.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(painterResource(R.drawable.ic_splash), contentDescription = null,
+                                modifier = Modifier.size(72.dp))
                         }
+                        Spacer(Modifier.height(18.dp))
+                        Text("青禾课程表", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White, letterSpacing = 2.sp)
+                        Spacer(Modifier.height(6.dp))
+                        Text("MONET · MATERIAL 3", fontSize = 12.sp, color = Color.White.copy(alpha = .82f), letterSpacing = 2.sp)
                     }
                 }
             }
         }
-
-        // 桥回调
-        pushToday = { json -> payload = json }
-        pushWeek = { json -> weekPayload = json }
-        pushTheme = { json -> pal = parsePal(json, pal) }
-        LaunchedEffect(tab) { lastTab = tab }
+        LaunchedEffect(tab) { lastTabHolder = tab }
     }
+
+    private var lastTabHolder: Int = R.id.today
 
     private fun parsePal(json: String, old: Pal): Pal {
         return try {
@@ -277,35 +382,36 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) { old }
     }
 
-    private var bridgePick: ((Int) -> Unit)? = null
-    private var pushToday: ((String) -> Unit)? = null
-    private var pushWeek: ((String) -> Unit)? = null
-    private var pushTheme: ((String) -> Unit)? = null
-    private var closeOverlay: (() -> Unit)? = null
 
     @Composable
-    private fun BottomBar(selected: Int, pal: Pal, onPick: (Int) -> Unit) {
-        val items = listOf(
+    private fun BottomBar(selected: Int, pal: Pal, modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
+        val items: List<Triple<Int, String, String>> = listOf(
             Triple(R.id.today, "今日", "▦"),
             Triple(R.id.week, "全周", "▤"),
             Triple(R.id.export, "导出", "↓"),
             Triple(R.id.tools, "工具", "≡"),
             Triple(R.id.me, "我的", "○")
         )
-        Surface(
-            color = pal.card, shadowElevation = 8.dp, shape = RoundedCornerShape(26.dp),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp, top = 2.dp)
-        ) {
-            Row(Modifier.fillMaxWidth().padding(4.dp)) {
-                items.forEach { (id, label, icon) ->
-                    val on = selected == id
-                    Column(
-                        Modifier.weight(1f).clickable { onPick(id) }.padding(vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(icon, fontSize = 18.sp, color = if (on) pal.primary else pal.muted)
-                        Text(label, fontSize = 11.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (on) pal.primary else pal.muted)
+        Box(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 10.dp).height(60.dp)) {
+            Surface(
+                color = pal.card, shadowElevation = 6.dp, shape = RoundedCornerShape(26.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Row(Modifier.fillMaxSize().padding(4.dp)) {
+                    items.forEach { (id, label, icon) ->
+                        val on = selected == id
+                        val tint = if (on) pal.primary else pal.muted
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight().clickable { onPick(id) },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(icon, fontSize = 17.sp, color = tint)
+                            Spacer(Modifier.height(2.dp))
+                            Text(label, fontSize = 11.sp,
+                                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                                color = tint)
+                        }
                     }
                 }
             }
@@ -339,6 +445,11 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun platform(): String = "android"
+
+        @JavascriptInterface
+        fun showToast(msg: String) {
+            runOnUiThread { Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show() }
+        }
 
         @JavascriptInterface
         fun httpGet(url: String): String {
@@ -377,7 +488,7 @@ class MainActivity : ComponentActivity() {
         fun updateToday(json: String) {
             try {
                 getSharedPreferences("native_today", MODE_PRIVATE).edit().putString("payload", json).apply()
-                runOnUiThread { pushToday?.invoke(json) }
+                runOnUiThread { payloadState = json }
             } catch (_: Exception) {}
         }
 
@@ -385,7 +496,7 @@ class MainActivity : ComponentActivity() {
         fun updateWeek(json: String) {
             try {
                 getSharedPreferences("native_week", MODE_PRIVATE).edit().putString("payload", json).apply()
-                runOnUiThread { pushWeek?.invoke(json) }
+                runOnUiThread { weekState = json }
             } catch (_: Exception) {}
         }
 
@@ -393,18 +504,32 @@ class MainActivity : ComponentActivity() {
         fun updateTheme(json: String) {
             try {
                 getSharedPreferences("native_theme", MODE_PRIVATE).edit().putString("payload", json).apply()
-                runOnUiThread { pushTheme?.invoke(json) }
+                runOnUiThread { themeState = json }
             } catch (_: Exception) {}
         }
 
         @JavascriptInterface
-        fun openNativeToday() { runOnUiThread { bridgePick?.invoke(R.id.today) } }
+        fun openNativeToday() { runOnUiThread { pick(R.id.today) } }
 
         @JavascriptInterface
-        fun openNativeTools() { runOnUiThread { bridgePick?.invoke(R.id.tools) } }
+        fun openNativeTools() { runOnUiThread { pick(R.id.tools) } }
+
+        /** 网页里打开弹层时，通知壳收起底部导航并让 WebView 铺满屏幕 */
+        @JavascriptInterface
+        fun showToolOverlay(overNative: Boolean) {
+            runOnUiThread {
+                overlayOverNative = overNative
+                overlay = true
+            }
+        }
 
         @JavascriptInterface
-        fun hideToolOverlay() { runOnUiThread { closeOverlay?.invoke() } }
+        fun hideToolOverlay() {
+            runOnUiThread {
+                overlay = false
+                overlayOverNative = false
+            }
+        }
 
         @JavascriptInterface
         fun requestNotifications() {
