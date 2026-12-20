@@ -2,7 +2,7 @@
   'use strict';
 
   var LS = 'qh-timetable-v3';
-  var APP_VERSION = '4.6';
+  var APP_VERSION = '4.7';
   var REPO = 'Lingmomo39/qinghe-timetable';
   var LOCAL_QUOTES = [
     '今日事，今日毕。', '不积跬步，无以至千里。', '业精于勤，荒于嬉。', '读书破万卷，下笔如有神。',
@@ -186,6 +186,9 @@
   }
   function closeSheet() {
     if (sheet.hidden) return;
+    setTimeout(function () {
+      try { if (window.AndroidBridge && window.AndroidBridge.hideToolOverlay) window.AndroidBridge.hideToolOverlay(); } catch (e) {}
+    }, 230);
     sheet.classList.add('closing');
     scrim.classList.add('closing');
     setTimeout(function () {
@@ -470,12 +473,6 @@
       { act: 'check-update', t: '检查更新', d: '当前 v' + APP_VERSION + ' · 点击检查新版本' }
     ];
     s += '<div class="section-title">设置</div>';
-    if (window.AndroidBridge && window.AndroidBridge.openNativeToday) {
-      rows.push({ act: 'native-today', t: '原生界面 · 今日课表', d: '对比流畅度（Compose 原型）' });
-    }
-    if (window.AndroidBridge && window.AndroidBridge.openNativeTools) {
-      rows.push({ act: 'native-tools', t: '原生界面 · 工具箱', d: '原生列表，点击后进入对应工具' });
-    }
     rows.forEach(function (r) {
       s += '<button class="tile" data-act="' + (r.act === 'check-update' ? 'check-update' : (r.act === 'native-today' ? 'native-today' : (r.act === 'native-tools' ? 'native-tools' : 'tool'))) + '"' + (r.act === 'check-update' || r.act === 'native-today' || r.act === 'native-tools' ? '' : ' data-v="' + r.act + '"') + '><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[r.act] || ICONS.info) + '</svg></div>' +
         '<div class="txt"><b>' + r.t + '</b><span>' + r.d + '</span></div>' +
@@ -1858,6 +1855,21 @@
   }
   // 供原生界面（如 NativeTools）调用：打开指定工具
   window.__qhOpenTool = function (k) { try { openTool(k); } catch (e) {} };
+  // 原生壳切到底部的网页页（全周/导出/我的）
+  window.__qhSetView = function (v) {
+    if (VIEWS.indexOf(v) < 0) return;
+    if (!sheet.hidden) { sheet.hidden = true; scrim.hidden = true; sheet.classList.remove('closing'); scrim.classList.remove('closing'); state.editing = null; }
+    state.moving = null;
+    var toI = VIEWS.indexOf(v), fromI = VIEWS.indexOf(state.view);
+    state.navDir = toI === fromI ? '' : (toI > fromI ? 'fwd' : 'back');
+    state.view = v; render();
+  };
+  // 原生返回键：有弹层先关，否则交给壳处理
+  window.__qhHandleBack = function () {
+    if (!sheet.hidden) { closeSheet(); return true; }
+    if (state.moving) { state.moving = null; render(); return true; }
+    return false;
+  };
   window.__qhNativeTodayAction = function (a) { try {
     if (!a) return;
     if (a.indexOf('open:') === 0) { var k = a.slice(5); var d = +k.split('-')[0]; if (d >= 1 && d <= 5) state.day = d; openDetail(k); buzz(6); render(true); }
@@ -1870,12 +1882,6 @@
     var nav = e.target.closest('[data-go]');
     if (nav) {
       var to = nav.getAttribute('data-go');
-      if (to === 'tools' && window.AndroidBridge && window.AndroidBridge.openNativeTools) {
-        buzz(6); window.AndroidBridge.openNativeTools(); return;
-      }
-      if (to === 'today' && window.AndroidBridge && window.AndroidBridge.openNativeToday) {
-        buzz(6); window.AndroidBridge.openNativeToday(); return;
-      }
       var fromI = VIEWS.indexOf(state.view), toI = VIEWS.indexOf(to);
       state.navDir = toI === fromI ? '' : (toI > fromI ? 'fwd' : 'back');
       state.view = to; buzz(6); render(); return;
@@ -2379,6 +2385,9 @@
   }
 
   function bootInner() {
+    if (window.AndroidBridge && window.AndroidBridge.platform) {
+      try { if (window.AndroidBridge.platform() === 'android') document.body.classList.add('native-shell'); } catch (e) {}
+    }
     applyTheme();
     var w = new Date().getDay(), off = todayOffset();
     if (w === 0) { state.weekOffset = off + 1; state.day = 1; }

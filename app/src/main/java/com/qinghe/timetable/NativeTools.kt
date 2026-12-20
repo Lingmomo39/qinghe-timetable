@@ -1,9 +1,5 @@
 package com.qinghe.timetable
 
-import android.content.Intent
-import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,28 +9,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** 原生工具箱列表：把工具入口放到原生侧，点开后回到网页执行对应工具。 */
-class NativeTools : ComponentActivity() {
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF2D6CF6))) {
-                ToolsScreen { key ->
-                    val data = Intent().putExtra("tool", key)
-                    setResult(RESULT_OK, data)
-                    finish()
-                }
-            }
-        }
-    }
-}
-
+/** 原生工具箱列表：点开后由壳内 WebView 弹出对应工具弹层。 */
 data class ToolItem(val key: String, val title: String, val desc: String)
 
 val NATIVE_TOOLS = listOf(
@@ -75,39 +54,35 @@ val NATIVE_TOOLS = listOf(
 )
 
 @Composable
-fun ToolsScreen(onPick: (String) -> Unit) {
-    Surface(color = Color(0xFFF8F9FD), modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp, 18.dp, 16.dp, 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            item {
-                Column {
-                    Text("工具箱", fontSize = 12.sp, color = Color(0xFF566079))
-                    Spacer(Modifier.height(2.dp))
-                    Text(NATIVE_TOOLS.size.toString() + " 个工具", fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold, color = Color(0xFF17203A))
-                    Text("原生列表 · 点击后打开对应工具", fontSize = 12.sp, color = Color(0xFF566079))
-                }
+fun ToolsScreen(pal: Pal, onPick: (String) -> Unit) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item {
+            Column {
+                Text("工具箱", fontSize = 12.sp, color = pal.muted)
+                Text(NATIVE_TOOLS.size.toString() + " 个工具", fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold, color = pal.text)
+                Text("全在本机跑，不联网", fontSize = 12.sp, color = pal.muted)
             }
-            items(NATIVE_TOOLS) { tool ->
-                Surface(
-                    color = Color(0xFFFDFDFF),
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.fillMaxWidth().clickable { onPick(tool.key) }
+        }
+        items(NATIVE_TOOLS) { tool ->
+            Surface(
+                color = pal.card,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth().clickable { onPick(tool.key) }
+            ) {
+                Row(
+                    Modifier.padding(16.dp, 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        Modifier.padding(16.dp, 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(tool.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF17203A))
-                            Text(tool.desc, fontSize = 12.sp, color = Color(0xFF566079))
-                        }
-                        Text("›", fontSize = 22.sp, color = Color(0xFFA9B2C6))
+                    Column(Modifier.weight(1f)) {
+                        Text(tool.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = pal.text)
+                        Text(tool.desc, fontSize = 12.sp, color = pal.muted)
                     }
+                    Text("›", fontSize = 22.sp, color = pal.muted)
                 }
             }
         }

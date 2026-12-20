@@ -477,3 +477,8 @@ body::before {
 .upd-perm[hidden] { display: none; }
 .upd-perm .btn { min-height: 34px; padding: 0 10px; font-size: 12.5px; }
 [data-dark="1"] .upd-perm { background: #3a2c18; color: #f3cf9c; }
+
+/* 原生壳（Compose）下：隐藏网页底部导航，给原生导航条留出空间 */
+body.native-shell .navbar { display: none !important; }
+body.native-shell .view { padding-bottom: calc(104px + var(--safe-b)); }
+body.native-shell .sheet { bottom: 0; }
