@@ -1,10 +1,10 @@
 package com.qinghe.timetable.ui
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -26,18 +26,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.highlight.HighlightStyle
-import com.kyant.backdrop.shadow.InnerShadow
-import com.kyant.backdrop.shadow.Shadow
+import com.qinghe.timetable.glass.lens
+import com.qinghe.timetable.glass.vibrancy
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.blur
+import top.yukonga.miuix.kmp.blur.drawBackdrop
 
 /** 底部导航 5 个页签 */
 data class TabItem(val index: Int, val label: String, val icon: ImageVector)
@@ -51,92 +48,143 @@ val TABS = listOf(
 )
 
 /**
- * 底部胶囊导航：
- * 选中指示块用 spring 在 5 个页签之间滑动，按下的页签会先缩一下再回弹，
- * 整体是液态玻璃胶囊（低版本自动退回半透明胶囊）。
+ * 底部胶囊导航 —— BiliPai 同款 miuix-blur 玻璃 + 光谱色散透镜 + 长按/按住滑动指示器：
+ * - 外壳：vibrancy(1.5) + blur(20dp) + lens(24dp, 24dp, chromaticAberration=0.3f)
+ * - 指示器：独立 drawBackdrop + lens(10dp, 14dp, chromaticAberration=0.5f) 光谱彩虹边
+ * - 按住胶囊后横向拖动，指示器跟随手指在 5 个页签间滑动，松手落位并切换页签
  */
 @Composable
-fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: LayerBackdrop? = null) {
+fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: Backdrop? = null) {
     val glass = Glass.enabled && backdrop != null
     val dark = MaterialTheme.colorScheme.surface == Color(0xFF000000) ||
         MaterialTheme.colorScheme.surface.luminance() < 0.25f
     val shape = RoundedCornerShape(31.dp)
-    val glassModifier = if (glass) {
-        Modifier.drawBackdrop(
-            backdrop = backdrop!!,
-            shape = { shape },
-            effects = {
-                vibrancy()
-                blur(10.dp.toPx())
-                lens(20.dp.toPx(), 40.dp.toPx(), depthEffect = true, chromaticAberration = true)
-            },
-            highlight = {
-                Highlight(
-                    width = 1.5.dp,
-                    blurRadius = 0.7.dp,
-                    alpha = 1f,
-                    style = HighlightStyle.Default(intensity = 0.9f, angle = 45f, falloff = 0.75f)
-                )
-            },
-            shadow = { Shadow(radius = 20.dp, alpha = 0.30f) },
-            innerShadow = { InnerShadow(radius = 8.dp, alpha = 0.18f) },
-            onDrawSurface = { drawRect(if (dark) Color.White.copy(0.08f) else Color.White.copy(0.22f)) }
-        )
-    } else Modifier
-    // 指示器位置动画：沿用 BiliPai 的弹簧参数（位置 spring(1f, 1000f)、速度回到原位时收一点）
+
+    // 拖拽状态：按下后进入 dragging，横向拖动让指示器连续滑动，松手落到最近页签
+    var dragging by remember { mutableStateOf(false) }
+    var dragPos by remember { mutableFloatStateOf(selected.toFloat()) }
+    var dragDownX by remember { mutableFloatStateOf(0f) }
+    var dragStartPos by remember { mutableFloatStateOf(selected.toFloat()) }
+    var tabWidthPx by remember { mutableFloatStateOf(1f) }
+
+    LaunchedEffect(selected) {
+        if (!dragging) dragPos = selected.toFloat()
+    }
+
     val index by animateFloatAsState(
-        targetValue = selected.toFloat(),
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
+        targetValue = if (dragging) dragPos else selected.toFloat(),
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 1000f),
         label = "tabIndicator"
     )
-    // 速度驱动的拉伸/压缩：用两个相邻状态间差值近似速度，移动中 X 拉宽、Y 压扁，停下回弹
     var lastSelected by remember { mutableStateOf(selected) }
     val velocity = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(selected) {
         val dir = (selected - lastSelected).toFloat()
         lastSelected = selected
         velocity.snapTo(if (dir != 0f) dir * 1.2f else 0f)
-        velocity.animateTo(0f, androidx.compose.animation.core.spring(0.5f, 300f))
+        velocity.animateTo(0f, spring(0.5f, 300f))
     }
 
     Box(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(62.dp)
     ) {
-        if (!glass) {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = shape,
-                shadowElevation = 6.dp,
-                modifier = Modifier.fillMaxSize()
-            ) {}
+        val shellModifier = if (glass) {
+            Modifier.drawBackdrop(
+                backdrop = backdrop!!,
+                shape = { shape },
+                effects = {
+                    vibrancy(1.5f)
+                    if (Glass.liquid) {
+                        blur(20.dp.toPx())
+                        lens(
+                            refractionHeight = 24.dp.toPx(),
+                            refractionAmount = 24.dp.toPx(),
+                            depthEffect = true,
+                            chromaticAberration = 0.3f
+                        )
+                    }
+                },
+                onDrawSurface = {
+                    drawRect(if (dark) Color.White.copy(0.12f) else Color.White.copy(0.40f))
+                }
+            )
+        } else {
+            Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow, shape)
         }
-        Box(Modifier.fillMaxSize().then(glassModifier))
+        Box(Modifier.fillMaxSize().then(shellModifier))
 
-        // 选中指示胶囊：随选中项滑动，带液态玻璃高光
+        // 选中指示胶囊：独立 BiliPai 光谱透镜（10dp / 14dp / 0.5 色散）
         BoxWithConstraints(Modifier.fillMaxSize().padding(4.dp)) {
             val tabW = maxWidth / TABS.size
-            // 选中胶囊：滑动过程中按与目标位置的距离轻微拉伸，形成液态拖拽感
+            tabWidthPx = tabW.toPx().coerceAtLeast(1f)
+            val indicatorShape = RoundedCornerShape(27.dp)
+            val indicatorModifier = if (glass && Glass.liquid) {
+                Modifier.drawBackdrop(
+                    backdrop = backdrop!!,
+                    shape = { indicatorShape },
+                    effects = {
+                        vibrancy(1.5f)
+                        lens(
+                            refractionHeight = 10.dp.toPx(),
+                            refractionAmount = 14.dp.toPx(),
+                            depthEffect = true,
+                            chromaticAberration = 0.5f
+                        )
+                    },
+                    onDrawSurface = {
+                        drawRect(MaterialTheme.colorScheme.primary.copy(alpha = if (dark) 0.30f else 0.22f))
+                    }
+                )
+            } else {
+                Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f), indicatorShape)
+            }
             Box(
                 Modifier
                     .offset(x = tabW * index)
                     .width(tabW)
                     .fillMaxHeight()
                     .graphicsLayer {
-                        // 距离目标位置越远拉得越宽（BiliPai 的 deformation 思路）：X 拉伸、Y 略压
                         val dx = index - kotlin.math.round(index)
                         val deform = kotlin.math.abs(dx) * 0.22f + kotlin.math.abs(velocity.value) * 0.12f
                         scaleX = 1f + deform
                         scaleY = 1f - deform * 0.45f
-                        alpha = 1f
                     }
-                    .clip(RoundedCornerShape(27.dp))
-                    .background(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                    )
+                    .then(indicatorModifier)
+                    .clip(indicatorShape)
             )
         }
 
-        Row(Modifier.fillMaxSize().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier
+                .fillMaxSize()
+                .padding(4.dp)
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            dragging = true
+                            dragStartPos = selected.toFloat()
+                            dragDownX = 0f
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            dragDownX += dragAmount
+                            val delta = dragDownX / tabWidthPx.coerceAtLeast(1f)
+                            dragPos = (dragStartPos + delta).coerceIn(0f, TABS.size - 1f)
+                        },
+                        onDragEnd = {
+                            val target = kotlin.math.round(dragPos).toInt().coerceIn(0, TABS.size - 1)
+                            dragging = false
+                            dragPos = target.toFloat()
+                            if (target != selected) onSelect(target)
+                        },
+                        onDragCancel = {
+                            dragging = false
+                            dragPos = selected.toFloat()
+                        }
+                    )
+                },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             TABS.forEach { t ->
                 val on = t.index == selected
                 val interaction = remember { MutableInteractionSource() }
@@ -155,10 +203,7 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: LayerBackdrop? =
                 Column(
                     Modifier
                         .weight(1f).fillMaxHeight()
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                        }
+                        .graphicsLayer { scaleX = scale; scaleY = scale }
                         .clickable(
                             interactionSource = interaction,
                             indication = null

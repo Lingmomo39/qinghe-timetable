@@ -105,56 +105,56 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
         // 所有玻璃消费者（底部导航）必须放在这个节点之外，否则会递归录制同一 GraphicsLayer 导致崩溃。
         Box(Modifier.fillMaxSize().background(palette.bg)) {
             Box(Modifier.fillMaxSize().captureBackdrop(backdrop)) {
-            AmbientBackdrop(s.dark, primaryColor, Modifier.fillMaxSize(), animate = s.glassMode == "liquid")
-            BackgroundTint(s.dark, palette.bg)
-            Box(Modifier.fillMaxSize()) {
-                if (showGlassDebug) {
-                    Text(
-                        "玻璃：${s.glassMode} · SDK ${android.os.Build.VERSION.SDK_INT} · 底栏 ${if (Glass.enabled) "开" else "关"}",
-                        fontSize = 10.sp, color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 8.dp)
-                            .semantics { contentDescription = "glass-debug" }
-                            .clickable { showGlassDebug = false }
-                    )
+                AmbientBackdrop(s.dark, primaryColor, Modifier.fillMaxSize(), animate = s.glassMode == "liquid")
+                BackgroundTint(s.dark, palette.bg)
+                Box(Modifier.fillMaxSize()) {
+                    if (showGlassDebug) {
+                        Text(
+                            "玻璃：${s.glassMode} · SDK ${android.os.Build.VERSION.SDK_INT} · 底栏 ${if (Glass.enabled) "开" else "关"}",
+                            fontSize = 10.sp, color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 8.dp)
+                                .semantics { contentDescription = "glass-debug" }
+                                .clickable { showGlassDebug = false }
+                        )
+                    }
+                    // 页签切换：淡入 + 横向滑动（带缓动），tab 变化时过渡
+                    AnimatedContent(
+                        targetState = tab,
+                        transitionSpec = {
+                            val dir = if (targetState > initialState) 1 else -1
+                            (fadeIn(tween(260)) + slideInHorizontally(tween(360)) { dir * it / 9 }) togetherWith
+                                (fadeOut(tween(180)) + slideOutHorizontally(tween(300)) { -dir * it / 9 })
+                        },
+                        label = "tabContent",
+                        modifier = Modifier.fillMaxSize()
+                    ) { current -> when (current) {
+                        0 -> TodayScreen(
+                            data, state,
+                            onOpenLesson = { d, p -> detailKey = "$d-$p" },
+                            onEditLesson = { d, p -> editKey = "$d-$p" },
+                            onPrevWeek = { weekOffset -= 1 },
+                            onNextWeek = { weekOffset += 1 },
+                            onSearch = { sheet = "search" },
+                            onAdd = { d -> editKey = "$d-${s.periods.firstOrNull()?.id ?: "p1"}" },
+                            onPickDay = { day = it },
+                            onOpenExam = { sheet = "exams" }
+                        )
+                        1 -> WeekScreen(
+                            data, state,
+                            onPrevWeek = { weekOffset -= 1 },
+                            onNextWeek = { weekOffset += 1 },
+                            onOpenLesson = { detailKey = it },
+                            onEditLesson = { editKey = it },
+                            onQuickPanel = { sheet = "periods" },
+                            onSetMode = { actions.setViewMode(it) }
+                        )
+                        2 -> ExportScreen(data, state, onOpenSettings = { sheet = "poster-edit" },
+                            onQuickPanel = { sheet = "periods" }, onBackup = { sheet = "backup" },
+                            onPickStyle = { actions.setStyle(it) })
+                        3 -> ToolsScreen(data) { sheet = it }
+                        4 -> MeScreen(data, state, onOpenTool = { sheet = it })
+                    } }
                 }
-                // 页签切换：淡入 + 横向滑动（带缓动），tab 变化时过渡
-                AnimatedContent(
-                    targetState = tab,
-                    transitionSpec = {
-                        val dir = if (targetState > initialState) 1 else -1
-                        (fadeIn(tween(260)) + slideInHorizontally(tween(360)) { dir * it / 9 }) togetherWith
-                            (fadeOut(tween(180)) + slideOutHorizontally(tween(300)) { -dir * it / 9 })
-                    },
-                    label = "tabContent",
-                    modifier = Modifier.fillMaxSize()
-                ) { current -> when (current) {
-                    0 -> TodayScreen(
-                        data, state,
-                        onOpenLesson = { d, p -> detailKey = "$d-$p" },
-                        onEditLesson = { d, p -> editKey = "$d-$p" },
-                        onPrevWeek = { weekOffset -= 1 },
-                        onNextWeek = { weekOffset += 1 },
-                        onSearch = { sheet = "search" },
-                        onAdd = { d -> editKey = "$d-${s.periods.firstOrNull()?.id ?: "p1"}" },
-                        onPickDay = { day = it },
-                        onOpenExam = { sheet = "exams" }
-                    )
-                    1 -> WeekScreen(
-                        data, state,
-                        onPrevWeek = { weekOffset -= 1 },
-                        onNextWeek = { weekOffset += 1 },
-                        onOpenLesson = { detailKey = it },
-                        onEditLesson = { editKey = it },
-                        onQuickPanel = { sheet = "periods" },
-                        onSetMode = { actions.setViewMode(it) }
-                    )
-                    2 -> ExportScreen(data, state, onOpenSettings = { sheet = "poster-edit" },
-                        onQuickPanel = { sheet = "periods" }, onBackup = { sheet = "backup" },
-                        onPickStyle = { actions.setStyle(it) })
-                    3 -> ToolsScreen(data) { sheet = it }
-                    4 -> MeScreen(data, state, onOpenTool = { sheet = it })
-                } }
-            }
             }
             // 自动检查到新版本时的提示条（点一下打开更新弹层）
             updateNotice?.let { note ->

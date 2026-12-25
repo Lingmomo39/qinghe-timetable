@@ -699,7 +699,7 @@ fun OpenSourceSheet(onDismiss: () -> Unit) {
             listOf(
                 "AndroidX / Jetpack Compose / Material Components" to "Apache License 2.0 · Copyright (C) The Android Open Source Project\n用途：界面框架、Compose UI、Material 组件、Activity 等基础能力\n来源：https://developer.android.com/jetpack",
                 "Kotlin 标准库 / kotlinx.coroutines" to "Apache License 2.0 · Copyright (C) JetBrains s.r.o. 及 Kotlin 贡献者\n用途：应用主要开发语言与协程并发库\n来源：https://kotlinlang.org/",
-                "AndroidLiquidGlass (Kyant Backdrop)" to "Apache License 2.0 · Copyright (C) Kyant0 及贡献者\n用途：液态玻璃材质（模糊、折射、高光等）渲染，用于底部导航、分组卡片与弹层\n来源：https://github.com/Kyant0/AndroidLiquidGlass",
+                "Miuix Blur / BiliPai LiquidGlass" to "Apache License 2.0 · Copyright (C) compose-miuix-ui contributors / Kyant0\n用途：液态玻璃材质（模糊、光谱色散折射、高光等）渲染，用于底部导航\n来源：https://github.com/compose-miuix-ui/miuix · https://github.com/Kyant0/AndroidLiquidGlass",
                 "Material Icons Extended (androidx.compose.material:material-icons-extended)" to "Apache License 2.0 · Copyright (C) Google LLC\n用途：Material 3 界面中的功能图标\n来源：https://github.com/google/material-design-icons"
             ).forEach { (name, desc) ->
                 Text(name, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))

@@ -15,19 +15,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.drawPlainBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.highlight.HighlightStyle
-import com.kyant.backdrop.shadow.InnerShadow
-import com.kyant.backdrop.shadow.Shadow
+import com.qinghe.timetable.glass.lens
+import com.qinghe.timetable.glass.vibrancy
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.blur
+import top.yukonga.miuix.kmp.blur.drawBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 
 /**
  * iOS 26 Liquid Glass 质感：
@@ -84,36 +79,17 @@ fun LiquidGlassBox(
                 shape
             )
             .border(0.75.dp, rim, shape)
-    } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        // Android 12：有 RenderEffect 模糊与高光，但没有 AGSL 透镜折射
-        Modifier.drawPlainBackdrop(
-            backdrop = backdrop,
-            shape = { shape },
-            effects = {
-                vibrancy()
-                blur(16.dp.toPx())
-            },
-            onDrawSurface = { drawRect(surfaceColor) }
-        ).border(0.8.dp, rim, shape)
     } else {
         Modifier.drawBackdrop(
             backdrop = backdrop,
             shape = { shape },
             effects = {
-                vibrancy()
-                blur(10.dp.toPx())
-                lens(20.dp.toPx(), 40.dp.toPx(), depthEffect = true, chromaticAberration = true)
+                vibrancy(1.5f)
+                blur(20.dp.toPx())
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    lens(24.dp.toPx(), 24.dp.toPx(), depthEffect = true, chromaticAberration = 0.3f)
+                }
             },
-            highlight = {
-                Highlight(
-                    width = 1.2.dp,
-                    blurRadius = 0.6.dp,
-                    alpha = 1f,
-                    style = HighlightStyle.Default(intensity = 0.85f, angle = 45f, falloff = 0.8f)
-                )
-            },
-            shadow = { Shadow(radius = 20.dp, alpha = 0.26f) },
-            innerShadow = { InnerShadow(radius = 8.dp, alpha = 0.16f) },
             onDrawSurface = { drawRect(surfaceColor) }
         )
     }
