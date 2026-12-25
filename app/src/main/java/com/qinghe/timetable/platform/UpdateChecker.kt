@@ -40,12 +40,15 @@ object UpdateChecker {
         return 0
     }
 
-    fun fetchLatest(): Release? {
-        val urls = listOf(
-            "https://api.github.com/repos/${com.qinghe.timetable.AppInfo.REPO}/releases/latest",
-            "https://ghproxy.net/https://api.github.com/repos/${com.qinghe.timetable.AppInfo.REPO}/releases/latest"
-        )
-        for (url in urls) {
+    fun fetchLatest(mirrorSource: String = "gh-proxy", mirrorPrefix: String = ""): Release? {
+        // 先直连（API 走镜像有时不被支持），失败再按镜像源逐个尝试
+        val base = "https://api.github.com/repos/${com.qinghe.timetable.AppInfo.REPO}/releases/latest"
+        val candidates = ArrayList<String>()
+        candidates.add(base)
+        GithubMirror.candidates(base, mirrorSource, mirrorPrefix).forEach { (_, url) ->
+            if (url != base) candidates.add(url)
+        }
+        for (url in candidates) {
             val raw = http(url) ?: continue
             try {
                 val o = JSONObject(raw)

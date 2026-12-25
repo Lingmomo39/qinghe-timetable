@@ -65,6 +65,15 @@ fun ToolSheet(
         "focus-stats" -> FocusStatsSheet(data, onDismiss)
         "dark-theme" -> DarkThemeSheet(actions, data, onDismiss)
         "check-update" -> UpdateSheet(onDismiss, ctx)
+        "mirror" -> MirrorDialog(
+            source = com.qinghe.timetable.data.MirrorPrefs.source,
+            prefix = com.qinghe.timetable.data.MirrorPrefs.prefix,
+            onSave = { src, pre ->
+                com.qinghe.timetable.data.MirrorPrefs.save(ctx, src, pre)
+                onDismiss()
+            },
+            onDismiss = onDismiss
+        )
         "quick-panel" -> SimpleInfoSheet("快捷编辑", "批量改科目、增删行",
             "请在全周页顶部点「编辑」打开快捷面板；节次设置里可以增删节次行。", onDismiss)
         "profile" -> ProfileSheet(data, actions, onDismiss)

@@ -10,7 +10,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -47,6 +49,29 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
         weekOffset = st.todayOffset()
     }
     val state = remember(s, day, weekOffset, version) { TimetableState(s, day, weekOffset) }
+
+    // 启动时自动检查更新（autoUpdate 开启且距上次检查超过 24 小时），有新版就弹提示
+    val ctx = LocalContext.current
+    var updateNotice by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        try {
+            com.qinghe.timetable.data.MirrorPrefs.init(ctx)
+            if (s.autoUpdate && System.currentTimeMillis() - com.qinghe.timetable.data.MirrorPrefs.lastCheck(ctx) > 24 * 3600 * 1000L) {
+                val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.qinghe.timetable.platform.UpdateChecker.fetchLatest(
+                        com.qinghe.timetable.data.MirrorPrefs.source,
+                        com.qinghe.timetable.data.MirrorPrefs.prefix
+                    )
+                }
+                if (r != null) {
+                    com.qinghe.timetable.data.MirrorPrefs.remember(ctx, r.tag)
+                    if (com.qinghe.timetable.platform.UpdateChecker.compare(r.version, com.qinghe.timetable.AppInfo.VERSION) > 0) {
+                        updateNotice = "发现新版本 v${r.version}，点此更新"
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+    }
 
     // 全局弹层状态
     var sheet by remember { mutableStateOf<String?>(null) }
@@ -97,6 +122,18 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                     3 -> ToolsScreen(data) { sheet = it }
                     4 -> MeScreen(data, state, onOpenTool = { sheet = it })
                 } }
+            }
+            // 自动检查到新版本时的提示条（点一下打开更新弹层）
+            updateNotice?.let { note ->
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
+                        .clickable { updateNotice = null; sheet = "check-update" }
+                ) {
+                    Text(note, Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
             }
             if (sheet == null && detailKey == null && editKey == null) {
                 Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) {

@@ -8,6 +8,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.FileProvider
+import com.qinghe.timetable.platform.GithubMirror
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -15,12 +16,19 @@ import java.net.URL
 
 /**
  * 应用内更新：下载 APK → 检查安装权限 → 拉起系统安装（权限不足时先引导授权，返回后自动续装）。
- * 纯原生实现，通过回调把进度交给界面，不再依赖 WebView。
+ *
+ * 下载会按「镜像源 → 直连」的顺序逐个尝试（镜像配置见 GithubMirror），
+ * 进度在总大小未知时按已下载字节数回调（界面显示进度条跑动，不再卡在 0%）。
  */
 object UpdateDownloader {
 
     interface Callback {
-        fun onProgress(pct: Int, phase: String, msg: String)   // phase: downloading / need-permission / done / cancelled / error
+        /**
+         * @param pct 0-100；当已下载字节数不足 1%（或总大小未知）时会按字节回调 0-99 的估算值
+         * @param phase downloading / need-permission / done / cancelled / error
+         * @param msg 失败原因、或当前使用的下载渠道名
+         */
+        fun onProgress(pct: Int, phase: String, msg: String)
     }
 
     private val UI = Handler(Looper.getMainLooper())
@@ -60,77 +68,111 @@ object UpdateDownloader {
         }
     }
 
-    fun download(ctx: Context, url: String, fileName: String, cb: Callback) {
+    fun download(
+        ctx: Context,
+        url: String,
+        fileName: String,
+        cb: Callback,
+        mirrorSource: String = "gh-proxy",
+        mirrorPrefix: String = "",
+        expectedSize: Long = 0L
+    ) {
         cancel()
         cancelled = false
         callback = cb
         current = Thread {
-            var c: HttpURLConnection? = null
-            var out: File? = null
-            try {
-                val extDir = ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-                val dir: File = extDir ?: ctx.filesDir
-                if (!dir.exists()) dir.mkdirs()
-                out = File(dir, fileName)
-                var u = URL(url)
-                for (hop in 0 until 5) {
-                    c = u.openConnection() as HttpURLConnection
-                    c.instanceFollowRedirects = false
-                    c.connectTimeout = 15000
-                    c.readTimeout = 40000
-                    c.setRequestProperty("User-Agent", "QingheTimetable/" + AppInfo.VERSION)
-                    val code = c.responseCode
-                    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
-                        val loc = c.getHeaderField("Location")
-                        c.disconnect()
-                        if (loc == null) break
-                        u = URL(u, loc)
-                        continue
+            val candidates = GithubMirror.candidates(url, mirrorSource, mirrorPrefix)
+            val extDir = ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+            val dir: File = extDir ?: ctx.filesDir
+            if (!dir.exists()) dir.mkdirs()
+            val out = File(dir, fileName)
+            var lastError = "下载失败"
+            for ((label, candidateUrl) in candidates) {
+                if (cancelled) { post(cb, 0, "cancelled"); return@Thread }
+                post(cb, 0, "downloading", GithubMirror.labelOf(label))
+                try {
+                    downloadOne(candidateUrl, out, expectedSize, cb)
+                    pendingApk = out
+                    if (!canInstall(ctx)) {
+                        awaitingPermission = true
+                        post(cb, 100, "need-permission")
+                        requestInstallPermission(ctx)
+                        return@Thread
                     }
-                    break
+                    post(cb, 100, "done")
+                    install(ctx, out, cb)
+                    return@Thread
+                } catch (e: Exception) {
+                    if (cancelled) {
+                        try { out.delete() } catch (_: Exception) {}
+                        post(cb, 0, "cancelled")
+                        return@Thread
+                    }
+                    lastError = e.message ?: "下载失败"
+                    try { if (out.exists()) out.delete() } catch (_: Exception) {}
                 }
-                if (c == null) throw Exception("连接失败")
-                if (c.responseCode != 200) throw Exception("HTTP " + c.responseCode)
-                val total = c.contentLength.toLong()
-                val inp = c.inputStream
+            }
+            post(cb, 0, "error", "所有下载源都失败了：$lastError")
+        }.also {
+            current = it
+            it.start()
+        }
+    }
+
+    /** 下载单个候选地址；失败抛异常，成功返回写入的文件 */
+    private fun downloadOne(url: String, out: File, expectedSize: Long, cb: Callback) {
+        var c: HttpURLConnection? = null
+        try {
+            var u = URL(url)
+            var redirects = 0
+            while (redirects < 5) {
+                val conn = u.openConnection() as HttpURLConnection
+                conn.instanceFollowRedirects = false
+                conn.connectTimeout = 12000
+                conn.readTimeout = 30000
+                conn.setRequestProperty("User-Agent", "QingheTimetable/" + AppInfo.VERSION)
+                val code = conn.responseCode
+                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                    val loc = conn.getHeaderField("Location")
+                    conn.disconnect()
+                    if (loc == null) throw Exception("重定向地址为空")
+                    u = URL(u, loc)
+                    redirects++
+                    continue
+                }
+                c = conn
+                break
+            }
+            val conn = c ?: throw Exception("连接失败")
+            if (conn.responseCode != 200) throw Exception("HTTP " + conn.responseCode)
+            val total = if (conn.contentLengthLong > 0) conn.contentLengthLong else expectedSize
+            var written = 0L
+            var lastPct = -1
+            conn.inputStream.use { inp ->
                 FileOutputStream(out).use { fo ->
-                    val buf = ByteArray(8192)
-                    var done = 0L
-                    var last = -1
+                    val buf = ByteArray(16384)
                     while (true) {
+                        if (cancelled) throw Exception("已取消")
                         val n = inp.read(buf)
                         if (n <= 0) break
-                        if (cancelled) {
-                            inp.close()
-                            out.delete()
-                            post(cb, 0, "cancelled")
-                            return@Thread
-                        }
                         fo.write(buf, 0, n)
-                        done += n
-                        if (total > 0) {
-                            val pct = (done * 100 / total).toInt()
-                            if (pct != last) { last = pct; post(cb, pct, "downloading") }
+                        written += n
+                        // 总大小已知按百分比，未知则按期望大小估算；都没有时用字节数循环（界面进度条会跑动）
+                        val pct = when {
+                            total > 0 -> ((written * 100) / total).toInt().coerceIn(0, 99)
+                            else -> ((written / 1024) % 99).toInt()
+                        }
+                        if (pct != lastPct) {
+                            lastPct = pct
+                            post(cb, pct, "downloading")
                         }
                     }
                 }
-                inp.close()
-                pendingApk = out
-                if (!canInstall(ctx)) {
-                    awaitingPermission = true
-                    post(cb, 100, "need-permission")
-                    requestInstallPermission(ctx)
-                    return@Thread
-                }
-                post(cb, 100, "done")
-                install(ctx, out, cb)
-            } catch (e: Exception) {
-                try { out?.delete() } catch (_: Exception) {}
-                if (!cancelled) post(cb, 0, "error", e.message ?: "下载出错")
-            } finally {
-                current = null
             }
-        }.also { it.start() }
+            if (written <= 0) throw Exception("下载到的文件为空")
+        } finally {
+            try { c?.disconnect() } catch (_: Exception) {}
+        }
     }
 
     /** Activity 回到前台时调用：有下载好的包且已授权就继续安装 */

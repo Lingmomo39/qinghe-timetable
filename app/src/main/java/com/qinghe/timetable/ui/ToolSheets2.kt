@@ -4,7 +4,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -601,17 +603,22 @@ fun OpenSourceSheet(onDismiss: () -> Unit) {
 fun UpdateSheet(onDismiss: () -> Unit, ctx: Context) {
     val cur = com.qinghe.timetable.AppInfo.VERSION
     var status by remember { mutableStateOf("正在检查…") }
+    var checking by remember { mutableStateOf(true) }
     var release by remember { mutableStateOf<com.qinghe.timetable.platform.UpdateChecker.Release?>(null) }
     var error by remember { mutableStateOf("") }
     var phase by remember { mutableStateOf("idle") }   // idle/ready/downloading/need-permission/done/cancelled/error
     var pct by remember { mutableStateOf(0) }
+    var channel by remember { mutableStateOf("") }
     var permOpen by remember { mutableStateOf(false) }
+    var mirrorSource by remember { mutableStateOf(com.qinghe.timetable.data.MirrorPrefs.source) }
+    var mirrorPrefix by remember { mutableStateOf(com.qinghe.timetable.data.MirrorPrefs.prefix) }
+    var showMirror by remember { mutableStateOf(false) }
 
     val callback = remember {
         object : com.qinghe.timetable.UpdateDownloader.Callback {
             override fun onProgress(p: Int, ph: String, msg: String) {
                 phase = ph
-                if (ph == "downloading") pct = p
+                if (ph == "downloading") { pct = p; if (msg.isNotEmpty()) channel = msg }
                 if (ph == "need-permission") { permOpen = true }
                 if (ph == "error") error = msg
             }
@@ -620,41 +627,129 @@ fun UpdateSheet(onDismiss: () -> Unit, ctx: Context) {
 
     LaunchedEffect(Unit) {
         val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            com.qinghe.timetable.platform.UpdateChecker.fetchLatest()
+            com.qinghe.timetable.platform.UpdateChecker.fetchLatest(mirrorSource, mirrorPrefix)
         }
+        checking = false
         if (r == null) {
-            status = "检查失败：连不上 GitHub（请检查网络）"
+            status = "检查失败：连不上 GitHub（可尝试切换下载镜像源）"
         } else {
             release = r
             val newer = com.qinghe.timetable.platform.UpdateChecker.compare(r.version, cur) > 0
             status = if (newer) "发现新版本 v${r.version}" else "已是最新版本 v$cur"
+            try {
+                com.qinghe.timetable.data.MirrorPrefs.remember(ctx, r.tag)
+            } catch (_: Exception) {}
         }
     }
 
     QhSheet(onDismiss) {
-        SheetTitle("检查更新", "当前 v$cur")
-        Text(status, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(if (release != null && com.qinghe.timetable.platform.UpdateChecker.compare(release!!.version, cur) > 0) "发现新版本" else "检查更新",
+                    fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    release?.let { "版本 ${it.version}" } ?: "当前 v$cur",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            TextButton(onClick = onDismiss) { Text("✕", fontSize = 18.sp) }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(status, fontSize = 14.sp)
+
         val r = release
         if (r != null && com.qinghe.timetable.platform.UpdateChecker.compare(r.version, cur) > 0) {
-            Text("最新版本 v${r.version} · ${r.apkName}", fontSize = 13.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
-            if (phase == "downloading") {
-                LinearProgressIndicator(progress = pct / 100f, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
-                Text("正在下载 · $pct%", fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            Spacer(Modifier.height(12.dp))
+            // 下载进度卡片
+            Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text(
+                        when (phase) {
+                            "downloading" -> "正在下载 · $pct%"
+                            "need-permission" -> "下载完成，等待安装权限"
+                            "done" -> "下载完成，正在安装"
+                            "error" -> "下载失败"
+                            else -> "准备下载"
+                        },
+                        fontSize = 15.sp
+                    )
+                    LinearProgressIndicator(
+                        progress = if (phase == "downloading") pct / 100f else if (phase == "done" || phase == "need-permission") 1f else 0f,
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(8.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainer
+                    )
+                    if (channel.isNotEmpty() && phase == "downloading") {
+                        Text("下载渠道：$channel", fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                    }
+                }
+            }
+            // 版本信息卡片
+            Spacer(Modifier.height(10.dp))
+            Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Row {
+                        Column(Modifier.weight(1f)) {
+                            Text("当前版本", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(cur, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("更新至", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(r.version, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    Text("安装包 ${r.apkName}", fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                }
+            }
+            if (r.body.isNotBlank()) {
+                Text("本次更新", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
+                Text(r.body.take(900), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp).heightIn(max = 150.dp).verticalScroll(rememberScrollState()))
             }
             if (phase == "need-permission") {
-                Text("下载完成，需要「安装未知应用」权限。去设置里允许本应用安装后，返回这里即可继续安装。",
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+                Text("需要「安装未知应用」权限。去设置里允许本应用安装后返回即可自动继续。",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 10.dp))
             }
-            if (phase == "done") Text("下载完成，正在安装…", fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
-            if (phase == "error") Text("下载失败：$error", fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
-            Spacer(Modifier.height(10.dp))
+            if (phase == "error") {
+                Text("下载失败：$error", fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
+            }
+            Spacer(Modifier.height(12.dp))
+            Text("其他下载渠道", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val src = com.qinghe.timetable.platform.GithubMirror.sourceOf(mirrorSource)
+                QhBtn(
+                    "镜像下载 · ${src.label}",
+                    Modifier.weight(1.4f),
+                    filled = false
+                ) { showMirror = true }
+                QhBtn(
+                    "直连 GitHub",
+                    Modifier.weight(1f),
+                    filled = false
+                ) {
+                    error = ""
+                    pct = 0
+                    phase = "downloading"
+                    com.qinghe.timetable.UpdateDownloader.download(ctx, r.apkUrl, r.apkName, callback, "direct", "", 0L)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QhBtn("取消下载", Modifier.weight(1f), filled = false,
+                    enabled = phase == "downloading") {
+                    com.qinghe.timetable.UpdateDownloader.cancel()
+                    phase = "cancelled"
+                    pct = 0
+                }
                 QhBtn(
                     when (phase) {
-                        "downloading" -> "下载中…"
+                        "downloading" -> "下载中"
                         "need-permission" -> "等待授权"
-                        else -> "下载并安装"
+                        else -> "下载更新"
                     },
                     Modifier.weight(1f),
                     enabled = phase != "downloading" && phase != "need-permission"
@@ -662,12 +757,13 @@ fun UpdateSheet(onDismiss: () -> Unit, ctx: Context) {
                     error = ""
                     pct = 0
                     phase = "downloading"
-                    com.qinghe.timetable.UpdateDownloader.download(ctx, r.apkUrl, r.apkName, callback)
+                    channel = ""
+                    com.qinghe.timetable.UpdateDownloader.download(ctx, r.apkUrl, r.apkName, callback, mirrorSource, mirrorPrefix, 0L)
                 }
-                if (phase == "need-permission") {
-                    QhBtn("去授权", Modifier.weight(1f), filled = false) {
-                        com.qinghe.timetable.UpdateDownloader.requestInstallPermission(ctx)
-                    }
+            }
+            if (phase == "need-permission") {
+                QhBtn("去授权", Modifier.fillMaxWidth(), filled = false) {
+                    com.qinghe.timetable.UpdateDownloader.requestInstallPermission(ctx)
                 }
             }
             if (permOpen) {
@@ -675,14 +771,71 @@ fun UpdateSheet(onDismiss: () -> Unit, ctx: Context) {
                     com.qinghe.timetable.UpdateDownloader.retryInstall(ctx, callback)
                 }
             }
+        } else if (!checking && r == null) {
+            Spacer(Modifier.height(10.dp))
+            QhBtn("重试", Modifier.fillMaxWidth(), filled = false) {
+                // 重新打开弹层触发检查
+                onDismiss()
+            }
         }
-        if (r != null && r.body.isNotBlank()) {
-            Text(r.body.take(600), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 10.dp).heightIn(max = 140.dp).verticalScroll(rememberScrollState()))
+        Spacer(Modifier.height(10.dp))
+        TextButton(onClick = { showMirror = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("下载镜像源设置", fontSize = 13.sp)
         }
-        Spacer(Modifier.height(8.dp))
-        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
     }
+
+    if (showMirror) {
+        MirrorDialog(
+            source = mirrorSource, prefix = mirrorPrefix,
+            onSave = { src, prefix ->
+                mirrorSource = src; mirrorPrefix = prefix
+                com.qinghe.timetable.data.MirrorPrefs.save(ctx, src, prefix)
+                showMirror = false
+            },
+            onDismiss = { showMirror = false }
+        )
+    }
+}
+
+/** 下载镜像源选择（对应截图里的「下载镜像源」） */
+@Composable
+fun MirrorDialog(source: String, prefix: String, onSave: (String, String) -> Unit, onDismiss: () -> Unit) {
+    var selected by remember { mutableStateOf(source) }
+    var custom by remember { mutableStateOf(prefix) }
+    val sources = com.qinghe.timetable.platform.GithubMirror.SOURCES
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("下载镜像源", fontSize = 20.sp) },
+        text = {
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                Text("加速更新包下载；直连表示直接连 GitHub", fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                sources.forEach { src ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { selected = src.id },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(src.label, Modifier.weight(1f), fontSize = 15.sp,
+                            fontWeight = if (selected == src.id) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected == src.id) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                        if (selected == src.id) Text("✓", color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                if (selected == "custom") {
+                    OutlinedTextField(custom, { custom = it },
+                        label = { Text("镜像前缀，如 https://cdn.gh-proxy.com/") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                }
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { selected = "gh-proxy"; custom = "" }) { Text("恢复默认") }
+                TextButton(onClick = onDismiss) { Text("取消") }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(selected, custom) }) { Text("保存") } }
+    )
 }
 
 @Composable

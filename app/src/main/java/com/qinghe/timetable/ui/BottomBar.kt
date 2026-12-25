@@ -1,7 +1,6 @@
 package com.qinghe.timetable.ui
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -51,11 +50,21 @@ val TABS = listOf(
 @Composable
 fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: LayerBackdrop? = null) {
     val glass = Glass.enabled && backdrop != null
+    // 指示器位置动画：沿用 BiliPai 的弹簧参数（位置 spring(1f, 1000f)、速度回到原位时收一点）
     val index by animateFloatAsState(
         targetValue = selected.toFloat(),
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 380f),
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
         label = "tabIndicator"
     )
+    // 速度驱动的拉伸/压缩：用两个相邻状态间差值近似速度，移动中 X 拉宽、Y 压扁，停下回弹
+    var lastSelected by remember { mutableStateOf(selected) }
+    val velocity = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(selected) {
+        val dir = (selected - lastSelected).toFloat()
+        lastSelected = selected
+        velocity.snapTo(if (dir != 0f) dir * 1.2f else 0f)
+        velocity.animateTo(0f, androidx.compose.animation.core.spring(0.5f, 300f))
+    }
 
     Box(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(62.dp)
@@ -86,8 +95,12 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: LayerBackdrop? =
                     .width(tabW)
                     .fillMaxHeight()
                     .graphicsLayer {
+                        // 距离目标位置越远拉得越宽（BiliPai 的 deformation 思路）：X 拉伸、Y 略压
                         val dx = index - kotlin.math.round(index)
-                        scaleX = 1f + kotlin.math.abs(dx) * 0.18f
+                        val deform = kotlin.math.abs(dx) * 0.22f + kotlin.math.abs(velocity.value) * 0.12f
+                        scaleX = 1f + deform
+                        scaleY = 1f - deform * 0.45f
+                        alpha = 1f
                     }
                     .clip(RoundedCornerShape(27.dp))
                     .background(

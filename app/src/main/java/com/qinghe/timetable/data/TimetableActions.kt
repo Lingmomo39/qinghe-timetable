@@ -110,6 +110,11 @@ class TimetableActions(private val store: TimetableStore) {
     fun setPosterDecor(v: Boolean) { settings.posterDecor = v; store.save() }
     fun setCustomStyle(cs: CustomStyle) { settings.customStyle = cs; store.save() }
     fun setAutoUpdate(v: Boolean) { settings.autoUpdate = v; store.save() }
+    fun setMirror(source: String, prefix: String) {
+        settings.mirrorSource = source.ifEmpty { "gh-proxy" }
+        settings.mirrorPrefix = prefix.trim()
+        store.save()
+    }
     fun setCity(c: String) { settings.city = c; store.save() }
     fun setRemind(on: Boolean, min: Int) { settings.remindOn = on; settings.remindMin = min.coerceIn(1, 60); store.save() }
     fun setGuided(v: Boolean) { settings.guided = v; store.save() }

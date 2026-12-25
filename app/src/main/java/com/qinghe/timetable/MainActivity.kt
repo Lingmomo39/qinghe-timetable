@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
         CrashRecorder.install(this)
         store = TimetableStore.get(this)
         actions = TimetableActions(store)
+        com.qinghe.timetable.data.MirrorPrefs.init(this)
 
         if (Build.VERSION.SDK_INT < 29
             && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED

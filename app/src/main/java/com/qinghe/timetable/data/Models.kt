@@ -60,6 +60,8 @@ data class Settings(
     var remindOn: Boolean = false,
     var remindMin: Int = 5,
     var autoUpdate: Boolean = true,
+    var mirrorSource: String = "gh-proxy",   // gh-proxy / ghfast / hiwiki / direct / custom
+    var mirrorPrefix: String = "",          // 自定义镜像前缀
     var lastTag: String = "",
     var lastCheck: Long = 0L,
     var customStyle: CustomStyle = CustomStyle(),
@@ -117,6 +119,8 @@ class TimetableData {
         st.put("remindOn", settings.remindOn)
         st.put("remindMin", settings.remindMin)
         st.put("autoUpdate", settings.autoUpdate)
+        st.put("mirrorSource", settings.mirrorSource)
+        st.put("mirrorPrefix", settings.mirrorPrefix)
         st.put("lastTag", settings.lastTag)
         st.put("lastCheck", settings.lastCheck)
         st.put("subColors", JSONObject(settings.subColors as Map<*, *>))
@@ -177,6 +181,8 @@ class TimetableData {
             s.remindOn = st.optBoolean("remindOn", s.remindOn)
             s.remindMin = st.optInt("remindMin", s.remindMin).coerceIn(1, 60)
             s.autoUpdate = st.optBoolean("autoUpdate", s.autoUpdate)
+            s.mirrorSource = st.optString("mirrorSource", s.mirrorSource)
+            s.mirrorPrefix = st.optString("mirrorPrefix", s.mirrorPrefix)
             s.lastTag = st.optString("lastTag", s.lastTag)
             s.lastCheck = st.optLong("lastCheck", s.lastCheck)
             st.optJSONObject("customStyle")?.let { cs ->
