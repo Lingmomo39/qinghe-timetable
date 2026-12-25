@@ -42,6 +42,7 @@ data class Settings(
     var dark: Boolean = false,
     var darkSeed: String = "#7a8fd8",
     var haptic: Boolean = true,
+    var liquidGlass: Boolean = true,   // 液态玻璃效果开关
     var school: String = "青禾中学",
     var klass: String = "八年级 (2) 班",
     var nickname: String = "李同学",
@@ -97,6 +98,7 @@ class TimetableData {
         st.put("dark", settings.dark)
         st.put("darkSeed", settings.darkSeed)
         st.put("haptic", settings.haptic)
+        st.put("liquidGlass", settings.liquidGlass)
         st.put("school", settings.school)
         st.put("klass", settings.klass)
         st.put("nickname", settings.nickname)
@@ -155,6 +157,7 @@ class TimetableData {
             s.dark = st.optBoolean("dark", s.dark)
             s.darkSeed = st.optString("darkSeed", s.darkSeed)
             s.haptic = st.optBoolean("haptic", s.haptic)
+            s.liquidGlass = st.optBoolean("liquidGlass", s.liquidGlass)
             s.school = st.optString("school", s.school)
             s.klass = st.optString("klass", s.klass)
             s.nickname = st.optString("nickname", s.nickname)

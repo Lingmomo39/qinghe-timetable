@@ -38,7 +38,7 @@ fun ToolSheet(
             "编辑课程时把「周次」设成仅单周或仅双周，这节只会在对应的周显示，全周网格会自动隐藏。", onDismiss)
         "copytext" -> CopyTextSheet(data, state, onDismiss)
         "backup" -> BackupSheet(data, actions, onDismiss, ctx)
-        "theme" -> ThemeSheet(actions, onDismiss)
+        "theme" -> ThemeSheet(actions, data, onDismiss)
         "dark" -> SimpleActionSheet("深色模式",
             if (data.settings.dark) "当前已开启，关闭后回到浅色。请回到设置切换。" else "当前是浅色，打开后立即切换。", onDismiss)
         "guide" -> GuideSheet(onDismiss)

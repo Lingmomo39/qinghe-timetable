@@ -2,6 +2,7 @@ package com.qinghe.timetable.ui
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -45,17 +46,14 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
     var detailKey by remember { mutableStateOf<String?>(null) }
     var editKey by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf<String?>(null) }
+    val backdrop = rememberAppBackdrop()
+    Glass.enabled = s.liquidGlass
 
     MaterialTheme(colorScheme = colorScheme) {
-        Scaffold(
-            containerColor = palette.bg,
-            bottomBar = {
-                if (sheet == null && detailKey == null && editKey == null) {
-                    BottomBar(tab, onTab)
-                }
-            }
-        ) { pad ->
-            Box(Modifier.fillMaxSize().padding(pad)) {
+        // 内容层铺满整屏（各页面自己留了底部空间），底部导航浮在内容之上，
+        // 这样液态玻璃才能采样到内容层的画面。
+        Box(Modifier.fillMaxSize().background(palette.bg)) {
+            Box(Modifier.fillMaxSize().captureBackdrop(backdrop)) {
                 when (tab) {
                     0 -> TodayScreen(
                         data, state,
@@ -81,6 +79,11 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                         onPickStyle = { actions.setStyle(it) })
                     3 -> ToolsScreen(data) { sheet = it }
                     4 -> MeScreen(data, state, onOpenTool = { sheet = it })
+                }
+            }
+            if (sheet == null && detailKey == null && editKey == null) {
+                Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) {
+                    BottomBar(tab, onTab, backdrop)
                 }
             }
         }

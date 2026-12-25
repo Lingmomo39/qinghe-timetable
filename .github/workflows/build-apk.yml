@@ -24,7 +24,10 @@ jobs:
       - name: 装 Gradle
         uses: gradle/actions/setup-gradle@v3
         with:
-          gradle-version: '8.2.1'
+          gradle-version: '8.14.3'
+
+      - name: 装 Android SDK 平台 36
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0" || true
 
       - name: 编译 APK
         run: gradle :app:assembleRelease --no-daemon --stacktrace

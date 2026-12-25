@@ -99,6 +99,7 @@ class TimetableActions(private val store: TimetableStore) {
     fun setSeed(hex: String) { settings.seed = hex; store.save() }
     fun setDarkSeed(hex: String) { settings.darkSeed = hex; store.save() }
     fun setDark(on: Boolean) { settings.dark = on; store.save() }
+    fun setLiquidGlass(on: Boolean) { settings.liquidGlass = on; store.save() }
     fun setSubjectColor(subject: String, hex: String) { settings.subColors[subject] = hex; store.save() }
     fun resetSubjectColors() { settings.subColors.clear(); store.save() }
     fun setViewMode(mode: String) { settings.viewMode = mode; store.save() }
@@ -111,6 +112,7 @@ class TimetableActions(private val store: TimetableStore) {
     fun setCity(c: String) { settings.city = c; store.save() }
     fun setRemind(on: Boolean, min: Int) { settings.remindOn = on; settings.remindMin = min.coerceIn(1, 60); store.save() }
     fun setGuided(v: Boolean) { settings.guided = v; store.save() }
+    fun setUpdateInfo(tag: String, at: Long) { settings.lastTag = tag; settings.lastCheck = at; store.save() }
 
     fun saveProfile(nickname: String, avatar: String, school: String, klass: String, weekNo: Int, baseMonday: String) {
         settings.nickname = nickname.ifEmpty { "同学" }

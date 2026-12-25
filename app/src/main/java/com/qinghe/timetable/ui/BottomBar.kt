@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kyant.backdrop.backdrops.LayerBackdrop
 
 /** 底部导航 5 个页签 */
 data class TabItem(val index: Int, val label: String, val glyph: String)
@@ -23,13 +24,26 @@ val TABS = listOf(
 )
 
 @Composable
-fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(26.dp),
-        shadowElevation = 6.dp,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(60.dp)
-    ) {
+fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: LayerBackdrop? = null) {
+    val glass = Glass.enabled && backdrop != null
+    val container: @Composable (content: @Composable BoxScope.() -> Unit) -> Unit = { content ->
+        if (glass) {
+            LiquidGlassBox(
+                backdrop = backdrop!!,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(60.dp),
+                shape = RoundedCornerShape(26.dp),
+                content = content
+            )
+        } else {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(26.dp),
+                shadowElevation = 6.dp,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(60.dp)
+            ) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center, content = content) }
+        }
+    }
+    container {
         Row(Modifier.fillMaxSize().padding(4.dp)) {
             TABS.forEach { t ->
                 val on = t.index == selected

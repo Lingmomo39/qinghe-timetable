@@ -48,7 +48,7 @@ fun BackupSheet(data: TimetableData, actions: TimetableActions, onDismiss: () ->
 }
 
 @Composable
-fun ThemeSheet(actions: TimetableActions, onDismiss: () -> Unit) {
+fun ThemeSheet(actions: TimetableActions, data: TimetableData, onDismiss: () -> Unit) {
     QhSheet(onDismiss) {
         SheetTitle("莫奈取色", "选一个种子色，整套界面会跟着变")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -64,6 +64,15 @@ fun ThemeSheet(actions: TimetableActions, onDismiss: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QhBtn("浅色", Modifier.weight(1f), filled = false) { actions.setDark(false) }
             QhBtn("深色", Modifier.weight(1f)) { actions.setDark(true) }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(data.settings.liquidGlass, { actions.setLiquidGlass(it) })
+            Column(Modifier.weight(1f)) {
+                Text("液态玻璃效果", fontSize = 14.sp)
+                Text("底部导航使用模糊折射（Android 12+ 效果最好）", fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         Spacer(Modifier.height(8.dp))
         QhBtn("完成", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
@@ -566,17 +575,19 @@ fun OpenSourceSheet(onDismiss: () -> Unit) {
         SheetTitle("开源声明", "本应用使用的开源组件与许可")
         Column(Modifier.padding(vertical = 10.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
             listOf(
-                "AndroidX / Jetpack Compose / Material Components" to "Apache License 2.0 · Copyright (C) The Android Open Source Project\n用途：界面框架、Compose UI、Material 组件、Activity 等基础能力",
-                "Kotlin 标准库 / kotlinx.coroutines" to "Apache License 2.0 · Copyright (C) JetBrains s.r.o. 及 Kotlin 贡献者\n用途：主要开发语言与协程并发库"
+                "AndroidX / Jetpack Compose / Material Components" to "Apache License 2.0 · Copyright (C) The Android Open Source Project\n用途：界面框架、Compose UI、Material 组件、Activity 等基础能力\n来源：https://developer.android.com/jetpack",
+                "Kotlin 标准库 / kotlinx.coroutines" to "Apache License 2.0 · Copyright (C) JetBrains s.r.o. 及 Kotlin 贡献者\n用途：应用主要开发语言与协程并发库\n来源：https://kotlinlang.org/",
+                "AndroidLiquidGlass (Kyant Backdrop)" to "Apache License 2.0 · Copyright (C) Kyant0 及贡献者\n用途：液态玻璃材质（模糊、折射、高光等）渲染，用于底部导航\n来源：https://github.com/Kyant0/AndroidLiquidGlass",
+                "Material Icons Extended (androidx.compose.material:material-icons-extended)" to "Apache License 2.0 · Copyright (C) Google LLC\n用途：Material 3 界面中的功能图标\n来源：https://github.com/google/material-design-icons"
             ).forEach { (name, desc) ->
                 Text(name, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
                 Text(desc, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text("说明", fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
+            Text("许可证全文", fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
+            Text("Apache License 2.0：https://www.apache.org/licenses/LICENSE-2.0",
+                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("本应用界面全部为原生 Compose 实现；课表数据只保存在手机本地。除「检查更新」与天气功能外不联网。",
-                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("完整许可证：Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)",
-                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         }
         Spacer(Modifier.height(8.dp))
         QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
@@ -585,11 +596,88 @@ fun OpenSourceSheet(onDismiss: () -> Unit) {
 
 @Composable
 fun UpdateSheet(onDismiss: () -> Unit, ctx: Context) {
+    val cur = com.qinghe.timetable.AppInfo.VERSION
+    var status by remember { mutableStateOf("正在检查…") }
+    var release by remember { mutableStateOf<com.qinghe.timetable.platform.UpdateChecker.Release?>(null) }
+    var error by remember { mutableStateOf("") }
+    var phase by remember { mutableStateOf("idle") }   // idle/ready/downloading/need-permission/done/cancelled/error
+    var pct by remember { mutableStateOf(0) }
+    var permOpen by remember { mutableStateOf(false) }
+
+    val callback = remember {
+        object : com.qinghe.timetable.UpdateDownloader.Callback {
+            override fun onProgress(p: Int, ph: String, msg: String) {
+                phase = ph
+                if (ph == "downloading") pct = p
+                if (ph == "need-permission") { permOpen = true }
+                if (ph == "error") error = msg
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.qinghe.timetable.platform.UpdateChecker.fetchLatest()
+        }
+        if (r == null) {
+            status = "检查失败：连不上 GitHub（请检查网络）"
+        } else {
+            release = r
+            val newer = com.qinghe.timetable.platform.UpdateChecker.compare(r.version, cur) > 0
+            status = if (newer) "发现新版本 v${r.version}" else "已是最新版本 v$cur"
+        }
+    }
+
     QhSheet(onDismiss) {
-        SheetTitle("检查更新", "当前 v${com.qinghe.timetable.AppInfo.VERSION}")
-        Text("检查 GitHub Release 上的最新版本，与网页版一致的更新流程。",
-            fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
-        Spacer(Modifier.height(12.dp))
+        SheetTitle("检查更新", "当前 v$cur")
+        Text(status, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
+        val r = release
+        if (r != null && com.qinghe.timetable.platform.UpdateChecker.compare(r.version, cur) > 0) {
+            Text("最新版本 v${r.version} · ${r.apkName}", fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+            if (phase == "downloading") {
+                LinearProgressIndicator(progress = pct / 100f, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+                Text("正在下载 · $pct%", fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            }
+            if (phase == "need-permission") {
+                Text("下载完成，需要「安装未知应用」权限。去设置里允许本应用安装后，返回这里即可继续安装。",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+            }
+            if (phase == "done") Text("下载完成，正在安装…", fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+            if (phase == "error") Text("下载失败：$error", fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QhBtn(
+                    when (phase) {
+                        "downloading" -> "下载中…"
+                        "need-permission" -> "等待授权"
+                        else -> "下载并安装"
+                    },
+                    Modifier.weight(1f),
+                    enabled = phase != "downloading" && phase != "need-permission"
+                ) {
+                    error = ""
+                    pct = 0
+                    phase = "downloading"
+                    com.qinghe.timetable.UpdateDownloader.download(ctx, r.apkUrl, r.apkName, callback)
+                }
+                if (phase == "need-permission") {
+                    QhBtn("去授权", Modifier.weight(1f), filled = false) {
+                        com.qinghe.timetable.UpdateDownloader.requestInstallPermission(ctx)
+                    }
+                }
+            }
+            if (permOpen) {
+                QhBtn("已授权，继续安装", Modifier.fillMaxWidth(), filled = false) {
+                    com.qinghe.timetable.UpdateDownloader.retryInstall(ctx, callback)
+                }
+            }
+        }
+        if (r != null && r.body.isNotBlank()) {
+            Text(r.body.take(600), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 10.dp).heightIn(max = 140.dp).verticalScroll(rememberScrollState()))
+        }
+        Spacer(Modifier.height(8.dp))
         QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
     }
 }

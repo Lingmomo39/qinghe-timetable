@@ -64,6 +64,12 @@ class MainActivity : ComponentActivity() {
         setContent { AppShell(store, actions, tab) { tab = it } }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // 从系统设置授权「安装未知应用」返回后继续安装已下载的更新包
+        UpdateDownloader.resumePending(this)
+    }
+
     override fun onPause() {
         super.onPause()
         if (::store.isInitialized) store.save(notify = false)

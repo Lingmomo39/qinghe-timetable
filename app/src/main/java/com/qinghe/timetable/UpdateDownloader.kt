@@ -27,6 +27,7 @@ object UpdateDownloader {
     @Volatile private var cancelled = false
     private var current: Thread? = null
     @Volatile private var pendingApk: File? = null
+    @Volatile private var awaitingPermission = false
     private var callback: Callback? = null
 
     private fun post(cb: Callback?, pct: Int, phase: String, msg: String = "") {
@@ -116,6 +117,7 @@ object UpdateDownloader {
                 inp.close()
                 pendingApk = out
                 if (!canInstall(ctx)) {
+                    awaitingPermission = true
                     post(cb, 100, "need-permission")
                     requestInstallPermission(ctx)
                     return@Thread
@@ -133,12 +135,14 @@ object UpdateDownloader {
 
     /** Activity 回到前台时调用：有下载好的包且已授权就继续安装 */
     fun resumePending(ctx: Context, cb: Callback? = callback) {
+        if (!awaitingPermission) return
         val apk = pendingApk ?: return
         if (!apk.exists()) return
         if (!canInstall(ctx)) {
             post(cb, 100, "need-permission")
             return
         }
+        awaitingPermission = false
         pendingApk = null
         post(cb, 100, "done")
         install(ctx, apk, cb)
@@ -148,6 +152,8 @@ object UpdateDownloader {
         val apk = pendingApk ?: return
         if (!apk.exists()) return
         if (!canInstall(ctx)) { requestInstallPermission(ctx); return }
+        awaitingPermission = false
+        pendingApk = null
         install(ctx, apk, cb)
     }
 
