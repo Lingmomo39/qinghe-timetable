@@ -31,26 +31,29 @@ Word / Excel / HTML / 打印）。
 
 ```
 .github/workflows/build-apk.yml   自动打包 + 自动发布 Release
-app/src/main/java/.../MainActivity.java   WebView 壳 + 保存文件的 Android 桥
+app/src/main/java/.../MainActivity.kt   Compose 单 Activity 壳
 app/src/main/assets/www/
-  index.html      页面骨架 + 启动页 + 底部导航
-  app.css         Material 3 样式与动效
-  app.js          全部业务逻辑（视图、弹层、工具、导出）
-  monet.js        莫奈取色（OKLCH 色调板）
-  poster.js       海报 Canvas 绘制 + PDF / Word / Excel / HTML 生成
+  migrate.html    旧版 WebView 数据迁移页（仅升级后首次启动使用一次）
+app/src/main/java/com/qinghe/timetable/
+  data/           数据模型、存储、状态计算、业务动作
+  ui/             Compose 原生界面（5 个页签 + 工具弹层）
+  export/         海报 Canvas 绘制、PDF / xlsx / docx / html / csv
+  platform/       保存文件、天气
+  Qr.kt           自绘二维码
+  UpdateDownloader.kt  纯原生应用内更新
 app/src/main/res/ 图标、主题、应用名
 tools/make-icons.js   重新生成桌面图标
 ```
 
 ## 想改内容
 
-- **示例课表**：`app/src/main/assets/www/app.js` 顶部的 `SEED`
-- **节次时间**：同文件里的 `PERIODS`
-- **海报画风**：`poster.js` 里的 `THEMES`
-- **界面色板预设**：`monet.js` 里的 `PRESETS`
+- **示例课表**：`app/src/main/java/com/qinghe/timetable/data/Defaults.kt` 的 `seedData()`
+- **节次时间**：同文件里的 `defaultPeriods()`
+- **海报画风**：`export/Poster.kt` 里的 `THEMES`
+- **界面色板预设**：`ui/Monet.kt` 里的 `PRESETS`
 - 改完 push，Actions 会自动重新打包并发布新版本到 Releases
 
 ## 版本
 
-- v2.0 工具箱版 · applicationId `com.qinghe.timetable`
+- v6.0 纯原生版 · applicationId `com.qinghe.timetable`
 - minSdk 23（Android 6.0+），targetSdk 34
