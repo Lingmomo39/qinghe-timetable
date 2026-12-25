@@ -2,7 +2,7 @@
   'use strict';
 
   var LS = 'qh-timetable-v3';
-  var APP_VERSION = '5.2';
+  var APP_VERSION = '5.3';
   var REPO = 'Lingmomo39/qinghe-timetable';
   var LOCAL_QUOTES = [
     '今日事，今日毕。', '不积跬步，无以至千里。', '业精于勤，荒于嬉。', '读书破万卷，下笔如有神。',
@@ -1836,6 +1836,8 @@
   }
 
   function openAbout() {
+    var crash = '';
+    try { if (window.AndroidBridge && window.AndroidBridge.crashLog) crash = window.AndroidBridge.crashLog() || ''; } catch (e) {}
     openSheet('<h2>关于青禾课程表</h2><p class="sub">v' + APP_VERSION + ' · 工具箱版</p>' +
       '<div class="section-title">更新</div>' +
       '<div class="tile" style="cursor:default"><div class="ico">v</div>' +
@@ -1848,6 +1850,12 @@
       '<p class="hint">今日课表 · 全周网格 · 加课改课 · 单双周 · 下一节倒计时 · 课程搜索 · 课时统计 · 作业清单 · 考试倒计时 · 专注计时 · 复制课表文本 · 海报导出（PNG / PDF / xlsx / docx / HTML / CSV / 打印）· 海报编辑 · 莫奈取色 · 深色模式 · 个人资料 · 备份恢复 · 新手引导 · 离线运行 · 34 个工具</p>' +
       '<div class="section-title">更新日志</div>' +
       '<p class="hint"><b>v3.5</b> 课程表直接在海报上改科目；更新页可查版本、打开仓库。<br><b>v3.0</b> 34 个工具、海报 9 种风格、共享课表码、学期日历。<br><b>v2.0</b> Material 3 界面、莫奈取色、启动页与新手引导。</p>' +
+      (crash
+        ? '<div class="section-title">上次闪退记录</div>' +
+          '<textarea readonly style="min-height:150px;font:11px/1.5 ui-monospace,Menlo,monospace">' + esc(crash) + '</textarea>' +
+          '<p class="hint">这段记录只存在本机。把内容发给开发者即可定位闪退。</p>' +
+          '<div class="btnrow"><button class="btn tonal" data-act="crash-clear">清除记录</button><button class="btn tonal" data-act="crash-copy">复制记录</button></div>'
+        : '') +
       '<div class="btnrow"><button class="btn text" data-act="close">关闭</button></div>');
   }
 
@@ -2034,6 +2042,21 @@
       case 'update-cancel':
         if (window.AndroidBridge && window.AndroidBridge.cancelUpdate) window.AndroidBridge.cancelUpdate();
         if (updState) { updState.phase = 'ready'; setUpdateProgress(0, '已取消下载'); }
+        break;
+      case 'crash-copy': {
+        var cbox = document.querySelector('.sheet textarea[readonly]');
+        var cok = false;
+        if (cbox) {
+          cbox.select(); cbox.setSelectionRange(0, 99999);
+          try { cok = document.execCommand('copy'); } catch (e) {}
+          if (!cok && navigator.clipboard) { navigator.clipboard.writeText(cbox.value); cok = true; }
+        }
+        toast(cok ? '已复制闪退记录' : '请长按文本框手动复制');
+        break;
+      }
+      case 'crash-clear':
+        try { if (window.AndroidBridge && window.AndroidBridge.clearCrashLog) window.AndroidBridge.clearCrashLog(); } catch (e) {}
+        toast('已清除'); openAbout();
         break;
       case 'toggle-autoupdate':
         S.autoUpdate = !S.autoUpdate; save(); openAbout(); toast(S.autoUpdate ? '已开启自动检查' : '已关闭自动检查');

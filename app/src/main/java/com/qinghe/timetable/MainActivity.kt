@@ -21,7 +21,9 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.annotation.RequiresApi
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.OnBackPressedCallback
@@ -80,6 +82,8 @@ data class Pal(
 class MainActivity : ComponentActivity() {
 
     private var web: WebView? = null
+    private var webHost: FrameLayout? = null
+    private lateinit var assetLoader: WebViewAssetLoader
     private var lastId: Int = R.id.today
     private var webReady = false
     private var wvBg = 0
@@ -97,62 +101,13 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashRecorder.install(this)
         styleSystemBars()
 
-        val loader = WebViewAssetLoader.Builder()
+        assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
 
-        val wv = WebView(this).apply {
-            setBackgroundColor(AColor.parseColor("#F8F9FD"))
-            overScrollMode = View.OVER_SCROLL_NEVER
-            settings.apply {
-                javaScriptEnabled = true
-                domStorageEnabled = true
-                databaseEnabled = true
-                allowFileAccess = false
-                allowContentAccess = false
-                setSupportZoom(false)
-                textZoom = 100
-                builtInZoomControls = false
-                useWideViewPort = false
-                loadWithOverviewMode = false
-                mediaPlaybackRequiresUserGesture = true
-            }
-            addJavascriptInterface(Bridge(), "AndroidBridge")
-            webChromeClient = object : WebChromeClient() {
-                override fun onConsoleMessage(msg: android.webkit.ConsoleMessage): Boolean {
-                    try { Log.i("QingheWeb", msg.message() + " @" + msg.lineNumber() + " " + msg.sourceId()) } catch (_: Exception) {}
-                    return true
-                }
-
-                // WebView 默认不弹 alert / confirm / prompt，这里用原生对话框接管（分享码导入、记进度、清空课程会用到）
-                override fun onJsAlert(view: WebView, url: String, message: String, result: android.webkit.JsResult): Boolean =
-                    showJsDialog(message, null, false, result)
-
-                override fun onJsConfirm(view: WebView, url: String, message: String, result: android.webkit.JsResult): Boolean =
-                    showJsDialog(message, null, true, result)
-
-                override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String, result: android.webkit.JsPromptResult): Boolean =
-                    showJsDialog(message, defaultValue, true, result)
-            }
-            webViewClient = object : WebViewClientCompat() {
-                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-                    loader.shouldInterceptRequest(request.url)
-                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-                    "appassets.androidplatform.net" != request.url.host
-
-                override fun onPageFinished(view: WebView, url: String) {
-                    super.onPageFinished(view, url)
-                    webReady = true
-                    view.evaluateJavascript("document.body.classList.add('native-shell');", null)
-                    while (pendingJs.isNotEmpty()) view.evaluateJavascript(pendingJs.removeFirst(), null)
-                }
-            }
-            visibility = View.INVISIBLE
-            loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
-        }
-        web = wv
         payloadState = getSharedPreferences("native_today", MODE_PRIVATE).getString("payload", "") ?: ""
         weekState = getSharedPreferences("native_week", MODE_PRIVATE).getString("payload", "") ?: ""
         themeState = getSharedPreferences("native_theme", MODE_PRIVATE).getString("payload", "") ?: ""
@@ -186,6 +141,102 @@ class MainActivity : ComponentActivity() {
                 }
             }
         })
+    }
+
+    /** 新建一个 WebView（首次启动与渲染进程崩溃后重建共用） */
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createWeb(): WebView {
+        val wv = WebView(this).apply {
+            setBackgroundColor(AColor.parseColor("#F8F9FD"))
+            overScrollMode = View.OVER_SCROLL_NEVER
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                databaseEnabled = true
+                allowFileAccess = false
+                allowContentAccess = false
+                setSupportZoom(false)
+                textZoom = 100
+                builtInZoomControls = false
+                useWideViewPort = false
+                loadWithOverviewMode = false
+                mediaPlaybackRequiresUserGesture = true
+            }
+            addJavascriptInterface(Bridge(), "AndroidBridge")
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(msg: android.webkit.ConsoleMessage): Boolean {
+                    try { Log.i("QingheWeb", msg.message() + " @" + msg.lineNumber() + " " + msg.sourceId()) } catch (_: Exception) {}
+                    return true
+                }
+
+                // WebView 默认不弹 alert / confirm / prompt，这里用原生对话框接管（分享码导入、记进度、清空课程会用到）
+                override fun onJsAlert(view: WebView, url: String, message: String, result: android.webkit.JsResult): Boolean =
+                    showJsDialog(message, null, false, result)
+
+                override fun onJsConfirm(view: WebView, url: String, message: String, result: android.webkit.JsResult): Boolean =
+                    showJsDialog(message, null, true, result)
+
+                override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String, result: android.webkit.JsPromptResult): Boolean =
+                    showJsDialog(message, defaultValue, true, result)
+            }
+            webViewClient = if (Build.VERSION.SDK_INT >= 26) QhWebViewClient26() else QhWebViewClient()
+            visibility = View.INVISIBLE
+            loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
+        }
+        web = wv
+        return wv
+    }
+
+    private open inner class QhWebViewClient : WebViewClientCompat() {
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+            assetLoader.shouldInterceptRequest(request.url)
+
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+            "appassets.androidplatform.net" != request.url.host
+
+        override fun onPageFinished(view: WebView, url: String) {
+            super.onPageFinished(view, url)
+            webReady = true
+            view.evaluateJavascript("document.body.classList.add('native-shell');", null)
+            while (pendingJs.isNotEmpty()) view.evaluateJavascript(pendingJs.removeFirst(), null)
+            // 渲染进程崩溃后重建的 WebView 需要回到当前页签
+            applyCurrentView()
+        }
+    }
+
+    /** Android 8+ 才有渲染进程回调；返回 true 表示由 App 自己处理，系统不再杀掉宿主进程 */
+    @RequiresApi(26)
+    private inner class QhWebViewClient26 : QhWebViewClient() {
+        override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+            val where = "页签=" + when (lastId) {
+                R.id.today -> "今日"; R.id.week -> "全周"; R.id.export -> "导出"; R.id.tools -> "工具"; else -> "我的"
+            } + " 弹层=" + overlay
+            CrashRecorder.record(
+                this@MainActivity,
+                "WebView 渲染进程退出",
+                "didCrash=" + detail.didCrash() + " rendererPriorityAtExit=" + detail.rendererPriorityAtExit() + " " + where
+            )
+            rebuildWeb()
+            Toast.makeText(this@MainActivity, "网页渲染进程异常退出，已自动恢复", Toast.LENGTH_LONG).show()
+            return true
+        }
+    }
+
+    /** 渲染进程崩溃后：丢掉旧 WebView，在原容器里换一个重新加载 */
+    private fun rebuildWeb() {
+        val host = webHost ?: return
+        val old = web
+        webReady = false
+        pendingJs.clear()
+        web = null
+        try { host.removeAllViews() } catch (_: Exception) {}
+        try { old?.destroy() } catch (_: Exception) {}
+        try {
+            host.addView(createWeb())
+            syncWeb()
+        } catch (e: Exception) {
+            CrashRecorder.record(this, "重建 WebView 失败", e)
+        }
     }
 
     /** 处理 JS 的 alert / confirm / prompt，返回 true 表示已接管 */
@@ -230,7 +281,12 @@ class MainActivity : ComponentActivity() {
         if (wasOverlay && id != R.id.export && id != R.id.me) {
             runJs("window.__qhCloseOverlayNow && window.__qhCloseOverlayNow()")
         }
-        // 只有「导出 / 我的」由网页渲染；原生页只同步当前视图名，不重绘网页 DOM
+        applyCurrentView()
+    }
+
+    /** 让网页层跟到当前页签：只有「导出 / 我的」由网页渲染；原生页只同步当前视图名，不重绘网页 DOM */
+    private fun applyCurrentView() {
+        val id = lastId
         if (id == R.id.export || id == R.id.me) {
             val v = if (id == R.id.export) "export" else "me"
             runJs("window.__qhSetView && window.__qhSetView('$v')")
@@ -321,7 +377,12 @@ class MainActivity : ComponentActivity() {
 
             // WebView 层：导出 / 我的 / 弹层时有效（显示与位置由 syncWeb 控制）
             AndroidView(
-                factory = { ctx -> web ?: WebView(ctx) },
+                factory = { ctx ->
+                    FrameLayout(ctx).also { host ->
+                        webHost = host
+                        host.addView(web ?: createWeb())
+                    }
+                },
                 update = { },
                 modifier = Modifier.fillMaxSize().zIndex(1f)
             )
@@ -458,7 +519,7 @@ class MainActivity : ComponentActivity() {
             return try {
                 val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
                 c.connectTimeout = 6000; c.readTimeout = 8000
-                c.setRequestProperty("User-Agent", "QingheTimetable/5.2")
+                c.setRequestProperty("User-Agent", "QingheTimetable/5.3")
                 c.setRequestProperty("Accept", "application/json,text/plain,*/*")
                 if (c.responseCode != 200) return ""
                 val bo = java.io.ByteArrayOutputStream()
@@ -555,6 +616,12 @@ class MainActivity : ComponentActivity() {
                 TimetableWidget.updateAll(this@MainActivity)
             } catch (_: Exception) {}
         }
+
+        @JavascriptInterface
+        fun crashLog(): String = CrashRecorder.read(this@MainActivity)
+
+        @JavascriptInterface
+        fun clearCrashLog() { CrashRecorder.clear(this@MainActivity) }
     }
 
     private fun styleSystemBars() {
@@ -593,9 +660,10 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        web?.loadUrl("about:blank")
-        web?.destroy()
+        try { web?.loadUrl("about:blank") } catch (_: Exception) {}
+        try { web?.destroy() } catch (_: Exception) {}
         web = null
+        webHost = null
         super.onDestroy()
     }
 }
