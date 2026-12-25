@@ -18,7 +18,12 @@ android {
 
     // miuix-blur 0.9.5-rc06 与 Compose 1.13 的 AAR 元数据声明 compileSdk 37 / AGP 9.1；
     // 我们固定在 AGP 8.13.2 + compileSdk 36，实际运行的 API 均为 33+，故仅放宽元数据检查。
-    tasks.withType(com.android.build.gradle.tasks.CheckAarMetadataTask.class).configureEach {
+    tasks.named('checkReleaseAarMetadata') {
+        minCompileSdk = 36
+        minCompileSdkExtension = 0
+        minAndroidGradlePluginVersion = null
+    }
+    tasks.named('checkDebugAarMetadata') {
         minCompileSdk = 36
         minCompileSdkExtension = 0
         minAndroidGradlePluginVersion = null
