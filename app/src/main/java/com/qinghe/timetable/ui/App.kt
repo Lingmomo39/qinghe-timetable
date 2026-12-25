@@ -17,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,6 +58,9 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
 
     // 启动时自动检查更新（autoUpdate 开启且距上次检查超过 24 小时），有新版就弹提示
     val ctx = LocalContext.current
+    val dismissedTag by remember {
+        mutableStateOf(com.qinghe.timetable.data.MirrorPrefs.dismissedTag(ctx))
+    }
     var updateNotice by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         try {
@@ -84,9 +88,6 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
     var detailKey by remember { mutableStateOf<String?>(null) }
     var editKey by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf<String?>(null) }
-    var dismissedTag by remember {
-        mutableStateOf(com.qinghe.timetable.data.MirrorPrefs.dismissedTag(ctx))
-    }
     val backdrop = rememberAppBackdrop(s.dark)
     Glass.mode = s.glassMode
 

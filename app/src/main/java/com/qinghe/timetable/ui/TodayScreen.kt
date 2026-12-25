@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qinghe.timetable.data.*
+import java.util.Calendar
 
 @Composable
 fun TodayScreen(
@@ -98,12 +99,12 @@ fun TodayScreen(
                 }
             }
         }
-        val soonExam = remember(data.exams) {
+        val soonExam = remember(data.exams, state.weekOffset) {
             val today = Calendar.getInstance()
             data.exams.mapNotNull { e ->
                 val d = Dates.parse(e.date)
                 val days = Dates.daysBetween(today, d)
-                if (days in 0..14) e to days else null
+                if (days in 0..14) e to days.toInt() else null
             }.minByOrNull { it.second }
         }
         if (soonExam != null) {

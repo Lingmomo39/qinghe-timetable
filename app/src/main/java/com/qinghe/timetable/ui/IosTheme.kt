@@ -2,6 +2,10 @@ package com.qinghe.timetable.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -65,11 +69,11 @@ fun iosColorScheme(scheme: Scheme, dark: Boolean): ColorScheme {
  */
 @Composable
 fun AmbientBackdrop(dark: Boolean, primary: Color, modifier: Modifier = Modifier, animate: Boolean = true) {
-    val phase by androidx.compose.runtime.animateFloatAsState(
+    val phase by animateFloatAsState(
         targetValue = if (animate) 1f else 0f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            androidx.compose.animation.core.tween(9000),
-            androidx.compose.animation.core.RepeatMode.Reverse
+        animationSpec = infiniteRepeatable(
+            tween(9000),
+            RepeatMode.Reverse
         ),
         label = "ambientDrift"
     )
