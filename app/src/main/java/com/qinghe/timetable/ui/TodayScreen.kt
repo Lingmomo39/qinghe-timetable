@@ -1,5 +1,6 @@
 package com.qinghe.timetable.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -23,7 +24,8 @@ fun TodayScreen(
     onPrevWeek: () -> Unit,
     onNextWeek: () -> Unit,
     onSearch: () -> Unit,
-    onAdd: (Int) -> Unit
+    onAdd: (Int) -> Unit,
+    onPickDay: (Int) -> Unit
 ) {
     val nowMin = rememberNowMinutes()
     val periods = data.settings.periods
@@ -55,7 +57,7 @@ fun TodayScreen(
                     Surface(
                         color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
                         shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).clickable { onPickDay(d) }
                     ) {
                         Column(
                             Modifier.padding(vertical = 8.dp),

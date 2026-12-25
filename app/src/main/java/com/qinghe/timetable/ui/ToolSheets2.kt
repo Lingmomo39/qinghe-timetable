@@ -561,6 +561,29 @@ fun AboutSheet(data: TimetableData, onDismiss: () -> Unit) {
 }
 
 @Composable
+fun OpenSourceSheet(onDismiss: () -> Unit) {
+    QhSheet(onDismiss) {
+        SheetTitle("开源声明", "本应用使用的开源组件与许可")
+        Column(Modifier.padding(vertical = 10.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+            listOf(
+                "AndroidX / Jetpack Compose / Material Components" to "Apache License 2.0 · Copyright (C) The Android Open Source Project\n用途：界面框架、Compose UI、Material 组件、Activity 等基础能力",
+                "Kotlin 标准库 / kotlinx.coroutines" to "Apache License 2.0 · Copyright (C) JetBrains s.r.o. 及 Kotlin 贡献者\n用途：主要开发语言与协程并发库"
+            ).forEach { (name, desc) ->
+                Text(name, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+                Text(desc, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text("说明", fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
+            Text("本应用界面全部为原生 Compose 实现；课表数据只保存在手机本地。除「检查更新」与天气功能外不联网。",
+                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("完整许可证：Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)",
+                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+@Composable
 fun UpdateSheet(onDismiss: () -> Unit, ctx: Context) {
     QhSheet(onDismiss) {
         SheetTitle("检查更新", "当前 v${com.qinghe.timetable.AppInfo.VERSION}")

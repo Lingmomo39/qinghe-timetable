@@ -40,12 +40,18 @@ fun ExportScreen(
     val cfg = remember(data, state.weekNo, state.weekType, data.settings.posterStyle, data.settings.viewMode) {
         buildPosterConfig(data, state)
     }
-    val preview = remember(cfg) {
-        when (data.settings.viewMode) {
-            "time" -> Poster.renderTimeTable(cfg)
-            "mix" -> Poster.renderMix(cfg)
-            else -> Poster.render(cfg)
+    // 预览在后台线程生成，避免进导出页卡住主线程
+    var preview by remember(cfg) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(cfg) {
+        preview = null
+        val bmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            when (data.settings.viewMode) {
+                "time" -> Poster.renderTimeTable(cfg)
+                "mix" -> Poster.renderMix(cfg)
+                else -> Poster.render(cfg)
+            }
         }
+        preview = bmp
     }
 
     LazyColumn(
@@ -63,11 +69,18 @@ fun ExportScreen(
         }
         item {
             Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                androidx.compose.foundation.Image(
-                    bitmap = preview.asImageBitmap(), contentDescription = "课表预览",
-                    modifier = Modifier.fillMaxWidth().padding(10.dp),
-                    contentScale = ContentScale.Fit
-                )
+                val bmp = preview
+                if (bmp != null) {
+                    androidx.compose.foundation.Image(
+                        bitmap = bmp.asImageBitmap(), contentDescription = "课表预览",
+                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                } else {
+                    Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.CircularProgressIndicator()
+                    }
+                }
             }
         }
         item { QhSection("海报风格") }

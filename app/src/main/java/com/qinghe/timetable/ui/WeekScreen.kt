@@ -31,6 +31,7 @@ fun WeekScreen(
     val mode = data.settings.viewMode
     val today = if (state.weekOffset == state.todayOffset()) state.todayDay else -1
     val nowIdx = if (today > 0) state.periodNow() else -1
+    rememberNowMinutes() // 每分钟触发一次重组，让当前课高亮跟着走
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -72,19 +73,15 @@ fun WeekScreen(
             }
         }
         if (mode == "time") {
-            item {
-                LazyColumn {
-                    items(periods.size, key = { "time-${periods[it].id}" }) { i ->
-                        val p = periods[i]
-                        Row(
-                            Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(p.label, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(60.dp))
-                            Text("${p.start} – ${p.end}", modifier = Modifier.weight(1f), fontSize = 13.sp)
-                            TextButton(onClick = onQuickPanel) { Text("改") }
-                        }
-                    }
+            items(periods.size, key = { "time-${periods[it].id}" }) { i ->
+                val p = periods[i]
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(p.label, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(60.dp))
+                    Text("${p.start} – ${p.end}", modifier = Modifier.weight(1f), fontSize = 13.sp)
+                    TextButton(onClick = onQuickPanel) { Text("改") }
                 }
             }
         } else {

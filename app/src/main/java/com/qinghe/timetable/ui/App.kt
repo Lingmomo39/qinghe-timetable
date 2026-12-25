@@ -26,8 +26,9 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
     val data = remember(version) { store.data }
     val s = data.settings
     val palette = rememberPalette(s.seed, s.darkSeed, s.dark)
-    val scheme = Monet.scheme(if (s.dark) s.darkSeed else s.seed, s.dark)
-    val colorScheme = qhColorScheme(scheme, s.dark)
+    val colorScheme = remember(s.seed, s.darkSeed, s.dark) {
+        qhColorScheme(Monet.scheme(if (s.dark) s.darkSeed else s.seed, s.dark), s.dark)
+    }
 
     var day by remember { mutableIntStateOf(1) }
     var weekOffset by remember { mutableIntStateOf(0) }
@@ -63,7 +64,8 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                         onPrevWeek = { weekOffset -= 1 },
                         onNextWeek = { weekOffset += 1 },
                         onSearch = { sheet = "search" },
-                        onAdd = { d -> editKey = "$d-${s.periods.firstOrNull()?.id ?: "p1"}" }
+                        onAdd = { d -> editKey = "$d-${s.periods.firstOrNull()?.id ?: "p1"}" },
+                        onPickDay = { day = it }
                     )
                     1 -> WeekScreen(
                         data, state,

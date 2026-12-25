@@ -11,8 +11,8 @@ android {
         applicationId "com.qinghe.timetable"
         minSdk 23
         targetSdk 34
-        versionCode 34
-        versionName "6.0"
+        versionCode 35
+        versionName "6.0.1"
     }
 
     signingConfigs {
@@ -31,7 +31,9 @@ android {
             signingConfig signingConfigs.fixed
         }
         release {
-            minifyEnabled false
+            // 打开混淆与资源压缩：体积更小，Compose 逻辑也更快
+            minifyEnabled true
+            shrinkResources true
             signingConfig signingConfigs.fixed
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

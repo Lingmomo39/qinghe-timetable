@@ -61,5 +61,6 @@ fun MeScreen(
         item { QhTile("新手引导", "重新看一遍用法", "?") { onOpenTool("guide") } }
         item { QhTile("关于与更新日志", "v${com.qinghe.timetable.AppInfo.VERSION}", "i") { onOpenTool("about") } }
         item { QhTile("检查更新", "当前 v${com.qinghe.timetable.AppInfo.VERSION} · 点击检查新版本", "⇧") { onOpenTool("check-update") } }
+        item { QhTile("开源声明", "本应用使用的开源组件与许可", "©") { onOpenTool("open-source") } }
     }
 }

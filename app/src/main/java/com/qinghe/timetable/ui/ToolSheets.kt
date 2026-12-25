@@ -43,6 +43,7 @@ fun ToolSheet(
             if (data.settings.dark) "当前已开启，关闭后回到浅色。请回到设置切换。" else "当前是浅色，打开后立即切换。", onDismiss)
         "guide" -> GuideSheet(onDismiss)
         "about" -> AboutSheet(data, onDismiss)
+        "open-source" -> OpenSourceSheet(onDismiss)
         "periods" -> PeriodsSheet(data, actions, onDismiss)
         "subcolors" -> SubjectColorsSheet(data, actions, onDismiss)
         "grades" -> GradesSheet(data, actions, onDismiss)
