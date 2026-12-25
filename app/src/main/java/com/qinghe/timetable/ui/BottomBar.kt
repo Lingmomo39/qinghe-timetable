@@ -30,6 +30,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.highlight.HighlightStyle
+import com.kyant.backdrop.shadow.InnerShadow
+import com.kyant.backdrop.shadow.Shadow
 
 /** 底部导航 5 个页签 */
 data class TabItem(val index: Int, val label: String, val icon: ImageVector)
@@ -50,6 +58,31 @@ val TABS = listOf(
 @Composable
 fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: LayerBackdrop? = null) {
     val glass = Glass.enabled && backdrop != null
+    val dark = MaterialTheme.colorScheme.surface == Color(0xFF000000) ||
+        MaterialTheme.colorScheme.surface.luminance() < 0.25f
+    val shape = RoundedCornerShape(31.dp)
+    val glassModifier = if (glass) {
+        Modifier.drawBackdrop(
+            backdrop = backdrop!!,
+            shape = { shape },
+            effects = {
+                vibrancy()
+                blur(10.dp.toPx())
+                lens(20.dp.toPx(), 40.dp.toPx(), depthEffect = true, chromaticAberration = true)
+            },
+            highlight = {
+                Highlight(
+                    width = 1.5.dp,
+                    blurRadius = 0.7.dp,
+                    alpha = 1f,
+                    style = HighlightStyle.Default(intensity = 0.9f, angle = 45f, falloff = 0.75f)
+                )
+            },
+            shadow = { Shadow(radius = 20.dp, alpha = 0.30f) },
+            innerShadow = { InnerShadow(radius = 8.dp, alpha = 0.18f) },
+            onDrawSurface = { drawRect(if (dark) Color.White.copy(0.08f) else Color.White.copy(0.22f)) }
+        )
+    } else Modifier
     // 指示器位置动画：沿用 BiliPai 的弹簧参数（位置 spring(1f, 1000f)、速度回到原位时收一点）
     val index by animateFloatAsState(
         targetValue = selected.toFloat(),
@@ -69,14 +102,7 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: LayerBackdrop? =
     Box(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(62.dp)
     ) {
-        val shape = RoundedCornerShape(31.dp)
-        if (glass) {
-            LiquidGlassBox(
-                backdrop = backdrop!!,
-                modifier = Modifier.fillMaxSize(),
-                shape = shape
-            ) {}
-        } else {
+        if (!glass) {
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shape = shape,
@@ -84,6 +110,7 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: LayerBackdrop? =
                 modifier = Modifier.fillMaxSize()
             ) {}
         }
+        Box(Modifier.fillMaxSize().then(glassModifier))
 
         // 选中指示胶囊：随选中项滑动，带液态玻璃高光
         BoxWithConstraints(Modifier.fillMaxSize().padding(4.dp)) {

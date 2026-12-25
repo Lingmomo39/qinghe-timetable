@@ -91,8 +91,13 @@ fun AmbientBackdrop(dark: Boolean, primary: Color, modifier: Modifier = Modifier
                 if (dark) Color(0xFF4B3596).copy(alpha = 0.42f) else Color(0xFF9FCBFF).copy(alpha = 0.68f)),
             Triple(Offset(w * (0.22f + d), h * (0.78f + d)), w * 0.82f,
                 if (dark) Color(0xFF14627A).copy(alpha = 0.38f) else Color(0xFFFFB8D9).copy(alpha = 0.62f)),
-            Triple(Offset(w * (0.88f - d), h * (0.92f - d)), w * 0.66f,
-                if (dark) Color(0xFF7A4626).copy(alpha = 0.32f) else Color(0xFFFFDDA0).copy(alpha = 0.58f))
+            // 底部导航正后方：高对比彩色光团，让透镜折射与色散肉眼可见
+            Triple(Offset(w * 0.20f, h * 0.94f), w * 0.44f,
+                if (dark) Color(0xFF2A6BFF).copy(alpha = 0.55f) else Color(0xFF7FB3FF).copy(alpha = 0.80f)),
+            Triple(Offset(w * 0.54f, h * 0.97f), w * 0.42f,
+                if (dark) Color(0xFFC2469B).copy(alpha = 0.52f) else Color(0xFFFF9EC4).copy(alpha = 0.78f)),
+            Triple(Offset(w * 0.86f, h * 0.93f), w * 0.44f,
+                if (dark) Color(0xFF2FA6A0).copy(alpha = 0.48f) else Color(0xFFFFD07A).copy(alpha = 0.78f))
         )
         blobs.forEach { (center, radius, color) ->
             drawCircle(

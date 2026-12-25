@@ -19,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qinghe.timetable.data.*
@@ -61,6 +63,7 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
     var dismissedTag by remember {
         mutableStateOf(com.qinghe.timetable.data.MirrorPrefs.dismissedTag(ctx))
     }
+    var showGlassDebug by remember { mutableStateOf(false) }
     var updateNotice by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         try {
@@ -105,6 +108,15 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
             AmbientBackdrop(s.dark, primaryColor, Modifier.fillMaxSize(), animate = s.glassMode == "liquid")
             BackgroundTint(s.dark, palette.bg)
             Box(Modifier.fillMaxSize()) {
+                if (showGlassDebug) {
+                    Text(
+                        "玻璃：${s.glassMode} · SDK ${android.os.Build.VERSION.SDK_INT} · 底栏 ${if (Glass.enabled) "开" else "关"}",
+                        fontSize = 10.sp, color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 8.dp)
+                            .semantics { contentDescription = "glass-debug" }
+                            .clickable { showGlassDebug = false }
+                    )
+                }
                 // 页签切换：淡入 + 横向滑动（带缓动），tab 变化时过渡
                 AnimatedContent(
                     targetState = tab,
@@ -179,6 +191,15 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                     BottomBar(tab, onTab, backdrop)
                 }
             }
+            // 左上角 48dp 透明诊断热区：点击切换玻璃状态浮标（不影响页面交互）
+            Box(
+                Modifier.align(Alignment.TopStart).size(48.dp)
+                    .semantics { contentDescription = "glass-debug-toggle" }
+                    .clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null
+                    ) { showGlassDebug = !showGlassDebug }
+            )
         }
 
         detailKey?.let { key ->
