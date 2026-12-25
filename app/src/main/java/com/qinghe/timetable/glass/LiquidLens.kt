@@ -9,7 +9,6 @@ import top.yukonga.miuix.kmp.blur.BackdropEffectScope
 import top.yukonga.miuix.kmp.blur.effect
 import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.runtimeShaderEffect
-import top.yukonga.miuix.kmp.material.RuntimeShader
 import java.util.WeakHashMap
 
 /** BiliPai LiquidLens 效果缓存：按参数缓存 RenderEffect，避免每帧重编译 AGSL */
@@ -36,11 +35,11 @@ class BackdropRenderEffectCache(parameterCount: Int) {
         chainResult = null
     }
 
-    fun applyTo(scope: BackdropEffectScope) {
+    fun applyTo(scope: BackdropEffectScope, effect: (androidx.compose.ui.graphics.RenderEffect) -> Unit) {
         val lens = lensEffect ?: return
         val input = scope.renderEffect
         if (chainResult == null || chainInput !== input) {
-            scope.effect(lens)
+            effect(lens)
             chainInput = input
             chainResult = scope.renderEffect
         } else {
@@ -141,7 +140,7 @@ fun BackdropEffectScope.lens(
             renderEffect = input
         }
     }
-    cache.applyTo(this)
+    cache.applyTo(this) { effect(it) }
 }
 
 private const val ROUNDED_RECT_SDF = """

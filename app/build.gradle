@@ -16,16 +16,6 @@ android {
         versionName "6.5.0"
     }
 
-    // miuix-blur 0.9.5-rc06 与 Compose 1.13 的 AAR 元数据声明 compileSdk 37 / AGP 9.1；
-    // 我们固定在 AGP 8.13.2 + compileSdk 36，实际运行的 API 均为 33+，故仅放宽元数据检查。
-    afterEvaluate {
-        tasks.matching { it.name.startsWith('check') && it.name.endsWith('AarMetadata') }.configureEach {
-            minCompileSdk = 36
-            minCompileSdkExtension = 0
-            minAndroidGradlePluginVersion = null
-        }
-    }
-
     signingConfigs {
         fixed {
             storeFile file('qinghe-release.p12')
@@ -72,9 +62,10 @@ dependencies {
     implementation 'androidx.activity:activity-compose:1.10.1'
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.7'
 
-    // 与 BiliPai 完全一致的 miuix-blur / miuix-material 玻璃引擎（Apache 2.0）
-    implementation 'top.yukonga.miuix.kmp:miuix-blur-android:0.9.5-rc06'
-    implementation 'top.yukonga.miuix.kmp:miuix-material-android:0.9.5-rc06'
+    // 沿用 BiliPai 的 miuix-blur 玻璃引擎（Apache 2.0）；0.9.5-rc06 与 AGP 8.13.2 不兼容，
+    // 取最接近的 0.9.5-rc01（API 一致）；AAR 元数据 compileSdk 37 由 CI 降级检查。
+    implementation 'top.yukonga.miuix.kmp:miuix-blur-android:0.9.5-rc01'
+    implementation 'top.yukonga.miuix.kmp:miuix-material-android:0.9.5-rc01'
 
     testImplementation 'junit:junit:4.13.2'
 }

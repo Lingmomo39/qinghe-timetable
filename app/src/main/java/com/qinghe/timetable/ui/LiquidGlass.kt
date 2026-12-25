@@ -39,9 +39,11 @@ object Glass {
 
 @Composable
 fun rememberAppBackdrop(dark: Boolean): LayerBackdrop {
-    val bg = if (dark) Color(0xFF08080C) else Color(0xFFECECF3)
-    // miuix-blur 0.9.5-rc06 自带 backgroundColor 不透明底，保证采样不会因透明像素变黑
-    return rememberLayerBackdrop(backgroundColor = bg)
+    val onDraw: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit = {
+        drawRect(if (dark) Color(0xFF08080C) else Color(0xFFECECF3))
+        drawContent()
+    }
+    return rememberLayerBackdrop(onDraw = onDraw)
 }
 
 fun Modifier.captureBackdrop(backdrop: LayerBackdrop): Modifier = this.layerBackdrop(backdrop)
