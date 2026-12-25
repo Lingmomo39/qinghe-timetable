@@ -10,6 +10,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -69,7 +70,7 @@ fun iosColorScheme(scheme: Scheme, dark: Boolean): ColorScheme {
  */
 @Composable
 fun AmbientBackdrop(dark: Boolean, primary: Color, modifier: Modifier = Modifier, animate: Boolean = true) {
-    val phase by animateFloatAsState(
+    val phase: Float by animateFloatAsState(
         targetValue = if (animate) 1f else 0f,
         animationSpec = infiniteRepeatable(
             tween(9000),

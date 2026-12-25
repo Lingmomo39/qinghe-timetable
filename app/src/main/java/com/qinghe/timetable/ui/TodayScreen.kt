@@ -99,7 +99,7 @@ fun TodayScreen(
                 }
             }
         }
-        val soonExam = remember(data.exams, state.weekOffset) {
+        val soonExam = remember(data.exams) {
             val today = Calendar.getInstance()
             data.exams.mapNotNull { e ->
                 val d = Dates.parse(e.date)
@@ -109,7 +109,7 @@ fun TodayScreen(
         }
         if (soonExam != null) {
             val (exam, days) = soonExam
-            item {
+            item(key = "soon-exam") {
                 Surface(
                     color = MaterialTheme.colorScheme.primaryContainer,
                     shape = RoundedCornerShape(14.dp),

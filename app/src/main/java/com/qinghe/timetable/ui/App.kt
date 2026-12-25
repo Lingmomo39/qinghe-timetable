@@ -58,7 +58,7 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
 
     // 启动时自动检查更新（autoUpdate 开启且距上次检查超过 24 小时），有新版就弹提示
     val ctx = LocalContext.current
-    val dismissedTag by remember {
+    var dismissedTag by remember {
         mutableStateOf(com.qinghe.timetable.data.MirrorPrefs.dismissedTag(ctx))
     }
     var updateNotice by remember { mutableStateOf<String?>(null) }
