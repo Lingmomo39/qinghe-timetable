@@ -1,0 +1,279 @@
+package com.qinghe.timetable.ui
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.qinghe.timetable.data.*
+import java.util.Calendar
+
+/**
+ * 工具弹层总入口。
+ * 每个工具都做成独立的小 Composabel，点开哪个就显示哪个，全部原生实现。
+ */
+@Composable
+fun ToolSheet(
+    key: String, data: TimetableData, state: TimetableState, actions: TimetableActions,
+    palette: QhPalette, onDismiss: () -> Unit, onNavigate: (String) -> Unit
+) {
+    val ctx = LocalContext.current
+    when (key) {
+        "search" -> SearchSheet(data, state, onDismiss)
+        "stats" -> StatsSheet(data, onDismiss)
+        "pomodoro" -> PomodoroSheet(actions, onDismiss)
+        "todos" -> TodosSheet(data, actions, onDismiss)
+        "exams" -> ExamsSheet(data, actions, onDismiss)
+        "weektype" -> SimpleInfoSheet("单双周", "现在是第 ${state.weekNo} 周 · ${if (state.weekType == "odd") "单周" else "双周"}",
+            "编辑课程时把「周次」设成仅单周或仅双周，这节只会在对应的周显示，全周网格会自动隐藏。", onDismiss)
+        "copytext" -> CopyTextSheet(data, state, onDismiss)
+        "backup" -> BackupSheet(data, actions, onDismiss, ctx)
+        "theme" -> ThemeSheet(actions, onDismiss)
+        "dark" -> SimpleActionSheet("深色模式",
+            if (data.settings.dark) "当前已开启，关闭后回到浅色。请回到设置切换。" else "当前是浅色，打开后立即切换。", onDismiss)
+        "guide" -> GuideSheet(onDismiss)
+        "about" -> AboutSheet(data, onDismiss)
+        "periods" -> PeriodsSheet(data, actions, onDismiss)
+        "subcolors" -> SubjectColorsSheet(data, actions, onDismiss)
+        "grades" -> GradesSheet(data, actions, onDismiss)
+        "profiles" -> ProfilesSheet(data, actions, onDismiss)
+        "teachers" -> TeachersSheet(data, actions, onDismiss)
+        "checkin" -> CheckinSheet(data, actions, onDismiss)
+        "trend" -> TrendSheet(data, actions, onDismiss)
+        "speak" -> SimpleInfoSheet("朗读课表", "把今天的课表念出来", "朗读使用系统语音引擎，需要手机安装中文语音包。请回到今日页查看课程内容。", onDismiss)
+        "today-left" -> TodayLeftSheet(data, state, onDismiss)
+        "weather" -> WeatherSheet(data, actions, onDismiss, ctx)
+        "remind" -> RemindSheet(actions, onDismiss, ctx)
+        "progress" -> ProgressSheet(data, onDismiss)
+        "template" -> ProfilesSheet(data, actions, onDismiss)
+        "swap-log" -> SwapLogSheet(data, actions, onDismiss)
+        "share-code" -> ShareCodeSheet(data, actions, onDismiss, ctx)
+        "report" -> ReportSheet(data, state, onDismiss, ctx)
+        "calendar" -> CalendarSheet(data, state, onDismiss)
+        "wallpaper" -> WallpaperSheet(data, state, onDismiss, ctx)
+        "focus-stats" -> FocusStatsSheet(data, onDismiss)
+        "dark-theme" -> DarkThemeSheet(actions, data, onDismiss)
+        "check-update" -> UpdateSheet(onDismiss, ctx)
+        "quick-panel" -> SimpleInfoSheet("快捷编辑", "批量改科目、增删行",
+            "请在全周页顶部点「编辑」打开快捷面板；节次设置里可以增删节次行。", onDismiss)
+        "profile" -> ProfileSheet(data, actions, onDismiss)
+        "poster-edit" -> PosterEditSheet(data, actions, state, onDismiss)
+        else -> SimpleInfoSheet("工具", "这个工具暂时不可用", "", onDismiss)
+    }
+}
+
+private fun toast(ctx: Context, msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+
+@Composable
+fun SheetTitle(title: String, sub: String? = null) {
+    Text(title, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+    if (!sub.isNullOrEmpty()) {
+        Text(sub, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+@Composable
+fun SimpleInfoSheet(title: String, sub: String, body: String, onDismiss: () -> Unit) {
+    QhSheet(onDismiss) {
+        SheetTitle(title, sub)
+        if (body.isNotEmpty()) Text(body, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+        Spacer(Modifier.height(16.dp))
+        QhBtn("知道了", Modifier.fillMaxWidth()) { onDismiss() }
+    }
+}
+
+@Composable
+fun SimpleActionSheet(title: String, body: String, onDismiss: () -> Unit) {
+    SimpleInfoSheet(title, body, "", onDismiss)
+}
+
+@Composable
+fun GuideSheet(onDismiss: () -> Unit) {
+    QhSheet(onDismiss) {
+        SheetTitle("新手引导", "三步上手")
+        Text("1. 今日页看今天的课，左右箭头切周次。\n2. 点课程看详情、改信息；空格子点一下就能加课。\n3. 在全周页右上角点「编辑」，批量改时间、节次和科目。",
+            fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+        Spacer(Modifier.height(16.dp))
+        QhBtn("开始使用", Modifier.fillMaxWidth()) { onDismiss() }
+    }
+}
+
+/** 课程搜索 */
+@Composable
+fun SearchSheet(data: TimetableData, state: TimetableState, onDismiss: () -> Unit) {
+    var q by remember { mutableStateOf("") }
+    val hits = remember(q, data.lessons) {
+        val s = q.trim()
+        if (s.isEmpty()) emptyList()
+        else data.lessons.entries.filter { e ->
+            val l = e.value
+            listOf(subjectName(l.subject), l.teacher, l.room, l.note).any { it.contains(s) }
+        }.take(30)
+    }
+    QhSheet(onDismiss) {
+        SheetTitle("搜索课程", "按科目、老师、教室找课")
+        OutlinedTextField(q, { q = it }, singleLine = true,
+            placeholder = { Text("科目 / 老师 / 教室") }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+        if (q.isNotBlank() && hits.isEmpty()) QhEmpty("没有找到「$q」相关的课")
+        Column(Modifier.padding(top = 8.dp)) {
+            hits.forEach { (key, l) ->
+                val parts = key.split("-")
+                val d = parts.getOrNull(0)?.toIntOrNull() ?: 1
+                val p = state.periods.firstOrNull { it.id == parts.getOrNull(1) }
+                QhTile("${subjectName(l.subject)} · ${DAY_NAMES.getOrElse(d) { "" }} ${p?.label ?: ""}",
+                    "${l.teacher} ${l.room}".trim(), null) { }
+            }
+        }
+    }
+}
+
+/** 课时统计 */
+@Composable
+fun StatsSheet(data: TimetableData, onDismiss: () -> Unit) {
+    val counts = data.lessons.values.groupingBy { it.subject }.eachCount().toList().sortedByDescending { it.second }
+    val total = data.lessons.size
+    QhSheet(onDismiss) {
+        SheetTitle("课时统计", "本周共 $total 节，${counts.size} 个科目")
+        Column(Modifier.padding(top = 12.dp)) {
+            counts.forEach { (sub, n) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(subjectName(sub), Modifier.width(76.dp), fontSize = 14.sp)
+                    LinearProgressIndicator(
+                        progress = if (total > 0) n.toFloat() / total else 0f,
+                        modifier = Modifier.weight(1f), trackColor = MaterialTheme.colorScheme.surfaceContainer
+                    )
+                    Text("$n 节", Modifier.width(48.dp), fontSize = 12.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+/** 番茄钟 */
+@Composable
+fun PomodoroSheet(actions: TimetableActions, onDismiss: () -> Unit) {
+    var left by remember { mutableIntStateOf(25 * 60) }
+    var running by remember { mutableStateOf(false) }
+    LaunchedEffect(running) {
+        while (running && left > 0) {
+            kotlinx.coroutines.delay(1000)
+            left -= 1
+        }
+        if (left == 0 && running) {
+            running = false
+            actions.addFocus(25)
+        }
+    }
+    QhSheet(onDismiss) {
+        SheetTitle("专注计时", "25 分钟专注，结束后记入学习时长")
+        Text(String.format("%02d:%02d", left / 60, left % 60), fontSize = 56.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(vertical = 18.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QhBtn(if (running) "暂停" else "开始", Modifier.weight(1f)) { running = !running }
+            QhBtn("重置", Modifier.weight(1f), filled = false) { running = false; left = 25 * 60 }
+        }
+        Spacer(Modifier.height(10.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+/** 作业清单 */
+@Composable
+fun TodosSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    var subject by remember { mutableStateOf("chinese") }
+    QhSheet(onDismiss) {
+        SheetTitle("作业清单", "${data.todos.count { !it.done }} 项未完成")
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(text, { text = it }, placeholder = { Text("例如 数学练习册 P48") },
+                singleLine = true, modifier = Modifier.weight(1f))
+            QhBtn("添加") { actions.addTodo(text, subject); text = "" }
+        }
+        Column(Modifier.padding(top = 8.dp)) {
+            data.todos.forEachIndexed { i, t ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(t.done, { actions.toggleTodo(i) })
+                    Text(t.text, Modifier.weight(1f), fontSize = 14.sp,
+                        textDecoration = if (t.done) androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
+                    TextButton(onClick = { actions.removeTodo(i) }) { Text("删") }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+/** 考试倒计时 */
+@Composable
+fun ExamsSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf("") }
+    QhSheet(onDismiss) {
+        SheetTitle("考试倒计时", "记下重要日期，打开就能看到还有多少天")
+        val today = Calendar.getInstance()
+        data.exams.sortedBy { it.date }.forEachIndexed { i, e ->
+            val days = Dates.daysBetween(today, Dates.parse(e.date))
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(e.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(e.date, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(if (days >= 0) "$days 天" else "已过", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                TextButton(onClick = { actions.removeExam(i) }) { Text("删") }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(name, { name = it }, placeholder = { Text("考试名称") }, singleLine = true, modifier = Modifier.weight(1f))
+            OutlinedTextField(date, { date = it }, placeholder = { Text("2026-12-30") }, singleLine = true, modifier = Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("添加日期", Modifier.fillMaxWidth()) { actions.addExam(name, date); name = ""; date = "" }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+/** 复制课表 */
+@Composable
+fun CopyTextSheet(data: TimetableData, state: TimetableState, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    val text = remember(data.lessons, state.weekNo) {
+        buildString {
+            append("【${data.settings.klass}】第 ${state.weekNo} 周")
+            for (d in 1..5) {
+                append("\n\n${DAY_NAMES[d]}：")
+                state.periods.forEach { p ->
+                    val l = data.lessons["$d-${p.id}"]
+                    if (l != null && state.visible(l)) {
+                        append("\n  ${p.label} ${p.start} ${subjectName(l.subject)}")
+                        if (l.teacher.isNotEmpty()) append("（${l.teacher}）")
+                    }
+                }
+            }
+        }
+    }
+    QhSheet(onDismiss) {
+        SheetTitle("复制课表", "纯文本，直接发微信或备忘录")
+        Text(text, fontSize = 13.sp, modifier = Modifier.padding(vertical = 10.dp).heightIn(max = 260.dp).verticalScroll(rememberScrollState()))
+        QhBtn("复制", Modifier.fillMaxWidth()) {
+            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("timetable", text))
+            toast(ctx, "已复制")
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}

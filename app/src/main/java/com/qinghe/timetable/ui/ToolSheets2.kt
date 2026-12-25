@@ -1,0 +1,605 @@
+package com.qinghe.timetable.ui
+
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.qinghe.timetable.data.*
+import com.qinghe.timetable.export.Poster
+import java.util.Calendar
+
+@Composable
+fun BackupSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit, ctx: Context) {
+    var text by remember { mutableStateOf("") }
+    val json = remember(data) { actions.exportBackupJson() }
+    QhSheet(onDismiss) {
+        SheetTitle("备份与恢复", "换手机前导出一次，在新手机上导入")
+        Text("当前 ${data.lessons.size} 节课 · ${data.todos.size} 条作业 · ${data.exams.size} 个日期",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(10.dp))
+        TextField(json, {}, label = { Text("备份内容（可复制保存）") }, readOnly = true,
+            modifier = Modifier.fillMaxWidth().height(140.dp))
+        Spacer(Modifier.height(8.dp))
+        TextField(text, { text = it }, label = { Text("粘贴备份 JSON 导入") },
+            modifier = Modifier.fillMaxWidth().height(120.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QhBtn("导入", Modifier.weight(1f)) {
+                if (actions.importBackupJson(text)) toast(ctx, "已导入") else toast(ctx, "导入失败：格式不对")
+            }
+            QhBtn("保存备份", Modifier.weight(1f), filled = false) {
+                com.qinghe.timetable.platform.FileSaver.saveBytes(ctx, "课程表备份.json", "application/json", json.toByteArray())
+                toast(ctx, "已保存到 下载/课程表备份.json")
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+@Composable
+fun ThemeSheet(actions: TimetableActions, onDismiss: () -> Unit) {
+    QhSheet(onDismiss) {
+        SheetTitle("莫奈取色", "选一个种子色，整套界面会跟着变")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Monet.PRESETS.take(4).forEach { (name, color) ->
+                ColorSwatch(name.substringAfter("·"), color) { actions.setSeed(color) }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Monet.PRESETS.drop(4).forEach { (name, color) ->
+                ColorSwatch(name.substringAfter("·"), color) { actions.setSeed(color) }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QhBtn("浅色", Modifier.weight(1f), filled = false) { actions.setDark(false) }
+            QhBtn("深色", Modifier.weight(1f)) { actions.setDark(true) }
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("完成", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+@Composable
+fun ColorSwatch(name: String, color: String, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(44.dp).padding(2.dp)) {
+            Surface(shape = androidx.compose.foundation.shape.CircleShape,
+                color = androidx.compose.ui.graphics.Color(parseHexColor(color)),
+                modifier = Modifier.fillMaxSize()) {}
+        }
+        Text(name, fontSize = 10.sp)
+        TextButton(onClick = onClick) { Text("选", fontSize = 11.sp) }
+    }
+}
+
+@Composable
+fun DarkThemeSheet(actions: TimetableActions, data: TimetableData, onDismiss: () -> Unit) {
+    QhSheet(onDismiss) {
+        SheetTitle("深色主题", "深色模式下的主色调")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Monet.DARK_PRESETS.forEach { (name, color) ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Surface(shape = androidx.compose.foundation.shape.CircleShape,
+                        color = androidx.compose.ui.graphics.Color(parseHexColor(color)),
+                        modifier = Modifier.size(44.dp)) {}
+                    Text(name, fontSize = 10.sp)
+                    TextButton(onClick = { actions.setDarkSeed(color); actions.setDark(true) }) {
+                        Text("选", fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        QhBtn("完成", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+@Composable
+fun PeriodsSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit) {
+    QhSheet(onDismiss) {
+        SheetTitle("节次设置", "可以加晚自习、改每节课的时间")
+        Column(Modifier.padding(vertical = 8.dp).heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+            data.settings.periods.forEachIndexed { i, p ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(p.label, Modifier.width(48.dp), fontSize = 13.sp)
+                    Text("${p.start}–${p.end}", Modifier.weight(1f), fontSize = 13.sp)
+                    TextButton(onClick = { actions.removePeriod(i) }) { Text("删") }
+                }
+            }
+        }
+        QhBtn("＋ 添加一节", Modifier.fillMaxWidth(), filled = false) { actions.addPeriod() }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("完成", Modifier.fillMaxWidth()) { onDismiss() }
+    }
+}
+
+@Composable
+fun SubjectColorsSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit) {
+    QhSheet(onDismiss) {
+        SheetTitle("科目颜色", "改了之后课表卡片、统计全都跟着变")
+        Column(Modifier.padding(vertical = 8.dp).heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+            SUBJECTS.forEach { sub ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(sub.name, Modifier.weight(1f), fontSize = 14.sp)
+                    Surface(shape = androidx.compose.foundation.shape.CircleShape,
+                        color = androidx.compose.ui.graphics.Color(parseHexColor(subjectColor(data, sub.key))),
+                        modifier = Modifier.size(28.dp)) {}
+                    TextButton(onClick = { actions.setSubjectColor(sub.key, sub.color) }) { Text("默认") }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("恢复默认", Modifier.fillMaxWidth(), filled = false) { actions.resetSubjectColors() }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("完成", Modifier.fillMaxWidth()) { onDismiss() }
+    }
+}
+
+@Composable
+fun GradesSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit) {
+    var subject by remember { mutableStateOf("chinese") }
+    var name by remember { mutableStateOf("") }
+    var score by remember { mutableStateOf("") }
+    var full by remember { mutableStateOf("100") }
+    var date by remember { mutableStateOf("") }
+    val avg = if (data.grades.isEmpty()) "—" else
+        "%.1f".format(data.grades.sumOf { it.score / it.full.coerceAtLeast(1.0) * 100 } / data.grades.size)
+    QhSheet(onDismiss) {
+        SheetTitle("成绩记录", "整理了 ${data.grades.size} 次，折算平均 $avg 分")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QhSelect("科目", SUBJECTS.map { it.key to it.name }, subject, Modifier.weight(1f)) { subject = it }
+            OutlinedTextField(name, { name = it }, label = { Text("考试名称") }, singleLine = true, modifier = Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(score, { score = it }, label = { Text("得分") }, singleLine = true, modifier = Modifier.weight(1f))
+            OutlinedTextField(full, { full = it }, label = { Text("满分") }, singleLine = true, modifier = Modifier.weight(1f))
+            OutlinedTextField(date, { date = it }, label = { Text("日期") }, singleLine = true, modifier = Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("记一笔", Modifier.fillMaxWidth()) {
+            val sc = score.toDoubleOrNull()
+            if (sc == null) toast(LocalContext.current, "填一下分数")
+            else {
+                actions.addGrade(subject, name, sc, full.toDoubleOrNull() ?: 100.0,
+                    date.ifEmpty { Dates.ymd(Calendar.getInstance()) })
+                name = ""; score = ""
+            }
+        }
+        Column(Modifier.padding(vertical = 8.dp).heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
+            data.grades.forEachIndexed { i, g ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${subjectName(g.subject)} · ${g.name}", Modifier.weight(1f), fontSize = 13.sp)
+                    Text("${g.score}/${g.full} · ${g.date}", fontSize = 12.sp)
+                    TextButton(onClick = { actions.removeGrade(i) }) { Text("删") }
+                }
+            }
+        }
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+@Composable
+fun ProfilesSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf("") }
+    QhSheet(onDismiss) {
+        SheetTitle("班级切换", "每个班级一张独立的课表，互不影响")
+        Column {
+            data.profiles.forEachIndexed { i, p ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (i == data.activeProfile) "✓ " else "", color = MaterialTheme.colorScheme.primary)
+                    Column(Modifier.weight(1f)) {
+                        Text(p.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text("${p.lessons.size} 节课", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = { actions.switchProfile(i) }) { Text(if (i == data.activeProfile) "当前" else "切换") }
+                }
+            }
+        }
+        OutlinedTextField(name, { name = it }, label = { Text("新班级名称") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+        QhBtn("新建空课表", Modifier.fillMaxWidth(), filled = false) { actions.addProfile(name); name = "" }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth()) { onDismiss() }
+    }
+}
+
+@Composable
+fun TeachersSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit) {
+    var subject by remember { mutableStateOf("chinese") }
+    var teacher by remember { mutableStateOf("") }
+    QhSheet(onDismiss) {
+        SheetTitle("老师快捷", "绑定后，改课时一选科目就自动带出老师")
+        Column {
+            data.teacherMap.forEach { (sub, t) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(subjectName(sub), Modifier.weight(1f), fontSize = 14.sp)
+                    Text(t, fontSize = 14.sp)
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QhSelect("科目", SUBJECTS.map { it.key to it.name }, subject, Modifier.weight(1f)) { subject = it }
+            OutlinedTextField(teacher, { teacher = it }, label = { Text("老师姓名") }, singleLine = true, modifier = Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("绑定", Modifier.fillMaxWidth()) {
+            if (teacher.isNotBlank()) {
+                // 通过公开 API 写入 teacherMap
+                actions.bindTeacher(subject, teacher.trim())
+                teacher = ""
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+@Composable
+fun CheckinSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit) {
+    val today = Dates.ymd(Calendar.getInstance())
+    val done = data.checkins.contains(today)
+    var streak = 0
+    var d = Calendar.getInstance()
+    while (data.checkins.contains(Dates.ymd(d))) { streak++; d = Dates.addDays(d, -1) }
+    QhSheet(onDismiss) {
+        SheetTitle("学习打卡", "连续 $streak 天 · 累计 ${data.checkins.size} 天")
+        Text("$streak", fontSize = 64.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 10.dp))
+        QhBtn(if (done) "今天已经打过卡了" else "今天打卡", Modifier.fillMaxWidth(), filled = !done) {
+            actions.checkinToday()
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+@Composable
+fun TrendSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit) {
+    QhSheet(onDismiss) {
+        SheetTitle("成绩趋势", "按时间看每次考试的折算分")
+        val sorted = data.grades.sortedBy { it.date }
+        if (sorted.size < 2) QhEmpty("至少记录两次成绩才能画趋势")
+        else Column {
+            sorted.forEach { g ->
+                val pct = (g.score / g.full.coerceAtLeast(1.0) * 100).coerceIn(0.0, 100.0)
+                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(g.date, Modifier.width(90.dp), fontSize = 12.sp)
+                    LinearProgressIndicator(progress = pct.toFloat() / 100f, modifier = Modifier.weight(1f))
+                    Text("%.0f".format(pct), Modifier.width(40.dp), fontSize = 12.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+@Composable
+fun TodayLeftSheet(data: TimetableData, state: TimetableState, onDismiss: () -> Unit) {
+    val real = state.isReal(state.day)
+    val m = state.nowMin()
+    var left = 0; var rest = 0
+    state.periods.forEach { p ->
+        if (hm(p.end) > m) {
+            val l = data.lessons["${state.day}-${p.id}"]
+            if (l != null && state.visible(l)) { left++; rest += hm(p.end) - maxOf(m, hm(p.start)) }
+        }
+    }
+    QhSheet(onDismiss) {
+        SheetTitle("还要上几节", "${DAY_NAMES.getOrElse(state.day) { "" }} · ${if (real) "今天" else "选中这天"}")
+        Spacer(Modifier.height(10.dp))
+        QhStatRow(listOf(
+            left.toString() to "还剩几节",
+            "${rest / 60}h${rest % 60}m" to "上课时间",
+            (state.periods.lastOrNull()?.end ?: "—") to "最后一节"
+        ))
+        Spacer(Modifier.height(12.dp))
+        QhBtn("知道了", Modifier.fillMaxWidth()) { onDismiss() }
+    }
+}
+
+@Composable
+fun ProgressSheet(data: TimetableData, onDismiss: () -> Unit) {
+    QhSheet(onDismiss) {
+        SheetTitle("课程进度", "在课程详情里可以写「讲到第几章」")
+        val rows = data.lessons.filter { it.value.progress.isNotEmpty() }
+        if (rows.isEmpty()) QhEmpty("还没有记录。打开任意一节课 → 记进度。")
+        else Column {
+            rows.forEach { (k, l) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                    Text(subjectName(l.subject), Modifier.weight(1f), fontSize = 14.sp)
+                    Text(l.progress, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+@Composable
+fun SwapLogSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit) {
+    QhSheet(onDismiss) {
+        SheetTitle("换课记录", "最近的搬移可以撤销")
+        if (data.swapLog.isEmpty()) QhEmpty("还没有搬过课。在课程详情里点「搬到别的格子」。")
+        else Column {
+            data.swapLog.take(12).forEachIndexed { i, e ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${e.from} → ${e.to}", Modifier.weight(1f), fontSize = 13.sp)
+                    TextButton(onClick = { actions.undoSwap(i) }) { Text("撤销") }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+@Composable
+fun ShareCodeSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit, ctx: Context) {
+    val code = remember(data.lessons) { actions.shareCode() }
+    var input by remember { mutableStateOf("") }
+    QhSheet(onDismiss) {
+        SheetTitle("共享课表", "把这段代码发给同学，他在下面粘贴就能得到同一张课表")
+        Text(code, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp).heightIn(max = 120.dp).verticalScroll(rememberScrollState()))
+        QhBtn("复制", Modifier.fillMaxWidth()) {
+            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("share-code", code))
+            toast(ctx, "课表码已复制")
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(input, { input = it }, label = { Text("粘贴同学发来的课表码") }, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(6.dp))
+        QhBtn("导入别人的码", Modifier.fillMaxWidth(), filled = false) {
+            if (actions.importShareCode(input)) toast(ctx, "已导入") else toast(ctx, "导入失败：格式不对")
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+@Composable
+fun ReportSheet(data: TimetableData, state: TimetableState, onDismiss: () -> Unit, ctx: Context) {
+    QhSheet(onDismiss) {
+        SheetTitle("成绩单", "汇总并导出")
+        if (data.grades.isEmpty()) QhEmpty("先在「成绩记录」里记几条")
+        else {
+            Column {
+                data.grades.sortedByDescending { it.date }.forEach { g ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Text("${subjectName(g.subject)} · ${g.name}", Modifier.weight(1f), fontSize = 13.sp)
+                        Text("${g.score}/${g.full}", fontSize = 13.sp)
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            QhBtn("导出 PNG", Modifier.fillMaxWidth()) {
+                val rows = data.grades.map {
+                    listOf(subjectName(it.subject), it.name, "${it.score}", "${it.full}",
+                        "${(it.score / it.full.coerceAtLeast(1.0) * 100).toInt()}", it.date)
+                }
+                val cfg = buildPosterConfig(data, state)
+                val bmp = Poster.renderReport(rows, cfg)
+                com.qinghe.timetable.platform.FileSaver.saveBitmap(ctx, "成绩单.png", bmp)
+                toast(ctx, "已保存到 下载/成绩单.png")
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+@Composable
+fun CalendarSheet(data: TimetableData, state: TimetableState, onDismiss: () -> Unit) {
+    val cal = Calendar.getInstance()
+    val year = cal.get(Calendar.YEAR); val month = cal.get(Calendar.MONTH) + 1
+    val marks = remember(data.exams) {
+        data.exams.associate { e ->
+            val p = Dates.parse(e.date)
+            p.get(Calendar.DAY_OF_MONTH) to e.name
+        }
+    }
+    QhSheet(onDismiss) {
+        SheetTitle("学期日历", "$year 年 $month 月")
+        Column {
+            val daysIn = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+            for (d in 1..daysIn) {
+                val mark = marks[d]
+                if (mark != null) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                        Text("$d 日", Modifier.width(56.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(mark, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+@Composable
+fun WallpaperSheet(data: TimetableData, state: TimetableState, onDismiss: () -> Unit, ctx: Context) {
+    QhSheet(onDismiss) {
+        SheetTitle("课表壁纸", "1080 × 2400，竖屏手机一拍即用")
+        Spacer(Modifier.height(8.dp))
+        QhBtn("保存到相册", Modifier.fillMaxWidth()) {
+            val bmp = Poster.renderWallpaper(buildPosterConfig(data, state))
+            com.qinghe.timetable.platform.FileSaver.saveBitmap(ctx, "课程表壁纸.png", bmp)
+            toast(ctx, "已保存到 下载/课程表壁纸.png")
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+@Composable
+fun FocusStatsSheet(data: TimetableData, onDismiss: () -> Unit) {
+    QhSheet(onDismiss) {
+        SheetTitle("学习时长", "近 7 天专注")
+        val today = Calendar.getInstance()
+        val days = (6 downTo 0).map { i ->
+            val d = Dates.addDays(today, -i)
+            val key = Dates.ymd(d)
+            val min = data.focusLog.filter { it.date == key }.sumOf { it.minutes }
+            "${Dates.md(d)}" to min
+        }
+        val total = days.sumOf { it.second }
+        val max = (days.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
+        Text("共 $total 分钟", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.padding(top = 10.dp)) {
+            days.forEach { (label, min) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, Modifier.width(44.dp), fontSize = 12.sp)
+                    LinearProgressIndicator(progress = min.toFloat() / max, modifier = Modifier.weight(1f))
+                    Text("${min}m", Modifier.width(46.dp), fontSize = 12.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+@Composable
+fun ProfileSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit) {
+    var nickname by remember { mutableStateOf(data.settings.nickname) }
+    var avatar by remember { mutableStateOf(data.settings.avatar) }
+    var school by remember { mutableStateOf(data.settings.school) }
+    var klass by remember { mutableStateOf(data.settings.klass) }
+    var weekNo by remember { mutableStateOf(data.settings.weekNo.toString()) }
+    var base by remember { mutableStateOf(data.settings.baseMonday) }
+    QhSheet(onDismiss) {
+        SheetTitle("个人资料")
+        OutlinedTextField(nickname, { nickname = it }, label = { Text("昵称") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(avatar, { avatar = it }, label = { Text("头像文字（1 个字）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(school, { school = it }, label = { Text("学校") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(klass, { klass = it }, label = { Text("班级") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(weekNo, { weekNo = it }, label = { Text("本周是第几周") }, singleLine = true, modifier = Modifier.weight(1f))
+            OutlinedTextField(base, { base = it }, label = { Text("该周周一") }, singleLine = true, modifier = Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
+        QhBtn("保存", Modifier.fillMaxWidth()) {
+            actions.saveProfile(nickname, avatar, school, klass, weekNo.toIntOrNull() ?: 1, base)
+            toast(LocalContext.current, "已更新")
+            onDismiss()
+        }
+    }
+}
+
+@Composable
+fun AboutSheet(data: TimetableData, onDismiss: () -> Unit) {
+    val crash = remember { CrashRecorder.read(LocalContext.current) }
+    QhSheet(onDismiss) {
+        SheetTitle("关于青禾课程表", "v${com.qinghe.timetable.AppInfo.VERSION} · 纯原生版")
+        Text("今日课表 · 全周网格 · 加课改课 · 单双周 · 倒计时 · 课程搜索 · 课时统计 · 作业清单 · 番茄钟 · 备份恢复 · 海报导出（PNG / PDF / xlsx / docx / HTML / CSV）· 莫奈取色 · 深色模式 · 34 个工具",
+            fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
+        if (crash.isNotEmpty()) {
+            Text("上次闪退记录", fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
+            Text(crash.take(600), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.heightIn(max = 120.dp).verticalScroll(rememberScrollState()))
+        }
+        Spacer(Modifier.height(12.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+@Composable
+fun UpdateSheet(onDismiss: () -> Unit, ctx: Context) {
+    QhSheet(onDismiss) {
+        SheetTitle("检查更新", "当前 v${com.qinghe.timetable.AppInfo.VERSION}")
+        Text("检查 GitHub Release 上的最新版本，与网页版一致的更新流程。",
+            fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
+        Spacer(Modifier.height(12.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+@Composable
+fun WeatherSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit, ctx: Context) {
+    var city by remember { mutableStateOf(data.settings.city) }
+    var status by remember { mutableStateOf("") }
+    QhSheet(onDismiss) {
+        SheetTitle("天气", "今天穿什么、带不带伞")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(city, { city = it }, label = { Text("城市") }, singleLine = true, modifier = Modifier.weight(1f))
+            QhBtn("获取") {
+                actions.setCity(city)
+                status = "正在获取…"
+                // 真实请求在后台线程，避免阻塞 UI
+                Thread {
+                    val result = com.qinghe.timetable.platform.Weather.fetch(city)
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        status = result.ifEmpty { "获取失败（可能没网）" }
+                    }
+                }.start()
+            }
+        }
+        if (status.isNotEmpty()) Text(status, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+        Spacer(Modifier.height(8.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+@Composable
+fun RemindSheet(actions: TimetableActions, onDismiss: () -> Unit, ctx: Context) {
+    var on by remember { mutableStateOf(false) }
+    var min by remember { mutableStateOf("5") }
+    QhSheet(onDismiss) {
+        SheetTitle("上课提醒", "课前几分钟弹一条通知")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(on, { on = it })
+            Text("开启提醒")
+        }
+        OutlinedTextField(min, { min = it }, label = { Text("提前几分钟（1–30）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+        QhBtn("保存并排程", Modifier.fillMaxWidth()) {
+            actions.setRemind(on, min.toIntOrNull() ?: 5)
+            toast(ctx, "已保存")
+            onDismiss()
+        }
+    }
+}
+
+@Composable
+fun PosterEditSheet(data: TimetableData, actions: TimetableActions, state: TimetableState, onDismiss: () -> Unit) {
+    var title by remember { mutableStateOf(data.settings.posterTitle) }
+    var theme by remember { mutableStateOf(data.settings.posterTheme) }
+    var decor by remember { mutableStateOf(data.settings.posterDecor) }
+    QhSheet(onDismiss) {
+        SheetTitle("海报编辑", "直接改标题、画风与装饰")
+        OutlinedTextField(title, { title = it }, label = { Text("标题") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Poster.THEMES.entries.take(4).forEach { (k, th) ->
+                FilterChip(selected = theme == k, onClick = { theme = k; actions.setPosterTheme(k) },
+                    label = { Text(th.name, fontSize = 12.sp) })
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Poster.THEMES.entries.drop(4).forEach { (k, th) ->
+                FilterChip(selected = theme == k, onClick = { theme = k; actions.setPosterTheme(k) },
+                    label = { Text(th.name, fontSize = 12.sp) })
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(decor, { decor = it; actions.setPosterDecor(it) })
+            Text("显示装饰")
+        }
+        Spacer(Modifier.height(10.dp))
+        QhBtn("保存", Modifier.fillMaxWidth()) {
+            actions.setPosterTitle(title)
+            onDismiss()
+        }
+    }
+}

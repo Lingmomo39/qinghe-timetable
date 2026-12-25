@@ -1,0 +1,175 @@
+package com.qinghe.timetable.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.qinghe.timetable.data.*
+
+@Composable
+fun TodayScreen(
+    data: TimetableData,
+    state: TimetableState,
+    onOpenLesson: (Int, String) -> Unit,
+    onEditLesson: (Int, String) -> Unit,
+    onPrevWeek: () -> Unit,
+    onNextWeek: () -> Unit,
+    onSearch: () -> Unit,
+    onAdd: (Int) -> Unit
+) {
+    val nowMin = rememberNowMinutes()
+    val periods = data.settings.periods
+    val real = state.isReal(state.day)
+    val nowIdx = if (real) state.periodNow() else -1
+    val nextIdx = if (real) state.nextPeriod() else -1
+    val day = state.day
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp, 10.dp, 16.dp, 110.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item {
+            QhTopBar(
+                eyebrow = "${data.settings.school} · ${data.settings.klass}",
+                title = "第 ${state.weekNo} 周",
+                sub = "${Dates.mdCN(state.dayDate(1))} – ${Dates.mdCN(state.dayDate(5))}"
+            ) {
+                TextButton(onClick = onPrevWeek) { Text("‹", fontSize = 22.sp) }
+                TextButton(onClick = onNextWeek) { Text("›", fontSize = 22.sp) }
+                TextButton(onClick = onSearch) { Text("⌕", fontSize = 20.sp) }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (d in 1..5) {
+                    val on = d == day
+                    Surface(
+                        color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(
+                            Modifier.padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(DAY_NAMES[d].removePrefix("周"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                                color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                            Text(Dates.md(state.dayDate(d)), fontSize = 11.sp,
+                                color = if (on) MaterialTheme.colorScheme.onPrimary.copy(alpha = .85f)
+                                else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+        if (real && nextIdx >= 0) {
+            val np = periods[nextIdx]
+            val nl = state.visible(data.lessons["$day-${np.id}"])?.let { data.lessons["$day-${np.id}"] }
+            val doing = nextIdx == nowIdx
+            val extra = if (doing) "，还有 ${hm(np.end) - nowMin} 分钟下课"
+            else if (hm(np.start) - nowMin > 0) "，还有 ${hm(np.start) - nowMin} 分钟" else ""
+            item {
+                Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(14.dp)) {
+                    Text(
+                        (if (doing) "正在上" else "下一节") + " · " + np.full + " · " +
+                            (if (nl != null) subjectName(nl.subject) else "空课") +
+                            (if (nl != null && nl.room.isNotEmpty()) " · ${nl.room}" else "") + extra,
+                        modifier = Modifier.padding(12.dp), fontSize = 13.sp
+                    )
+                }
+            }
+        } else if (real && state.todayDay > 5) {
+            item {
+                Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(14.dp)) {
+                    Text("周末愉快 · 今天没有课，可以看看下周安排", Modifier.padding(12.dp), fontSize = 13.sp)
+                }
+            }
+        }
+
+        itemsIndexed(periods, key = { _, p -> "row-" + p.id }) { i, p ->
+            val key = "$day-${p.id}"
+            val l = data.lessons[key]
+            val shown = state.visible(l)
+            val done = real && i < nowIdx
+            val now = real && i == nowIdx
+            val next = real && i == nextIdx && !now
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.width(46.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(p.label, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(p.start, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(Modifier.width(8.dp))
+                val bg = when {
+                    now || next -> MaterialTheme.colorScheme.primary.copy(alpha = .14f)
+                    done -> MaterialTheme.colorScheme.surfaceContainer
+                    else -> MaterialTheme.colorScheme.surfaceContainerLow
+                }
+                Surface(
+                    color = bg, shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Row(
+                        Modifier.padding(14.dp, 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    if (l == null || !shown) "＋ 添加课程" else subjectName(l.subject),
+                                    fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                                    color = if (l == null) MaterialTheme.colorScheme.onSurfaceVariant
+                                    else Color(parseHexColor(subjectColor(data, l.subject)))
+                                )
+                                if (now) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("进行中", fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                            if (l != null && shown) {
+                                val meta = buildList {
+                                    add(l.teacher.ifEmpty { "—" })
+                                    if (l.note.isNotEmpty()) add(l.note)
+                                    val todo = data.todos.count { !it.done && it.subject == l.subject }
+                                    if (todo > 0) add("$todo 项作业")
+                                }.joinToString(" · ")
+                                Text(meta, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2)
+                                if (l.room.isNotEmpty()) {
+                                    Text(l.room, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
+                        }
+                        if (l != null && shown) {
+                            TextButton(onClick = { onOpenLesson(day, p.id) }) { Text("查看") }
+                        } else {
+                            TextButton(onClick = { onEditLesson(day, p.id) }) { Text("添加") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 科目颜色：设置里的自定义色优先，否则用默认色 */
+fun subjectColor(data: TimetableData, subject: String): String =
+    data.settings.subColors[subject] ?: subjectOf(subject).color
+
+fun parseHexColor(hex: String): Long {
+    return try {
+        val h = hex.removePrefix("#")
+        if (h.length == 6) 0xFF000000L or h.toLong(16) else 0xFF64748BL
+    } catch (e: Exception) {
+        0xFF64748BL
+    }
+}

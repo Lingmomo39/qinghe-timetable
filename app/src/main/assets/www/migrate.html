@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>数据迁移</title></head>
+<body>
+<script>
+/* 旧版数据迁移页：只负责把 localStorage 里的课表 JSON 读出来，原生侧通过 evaluateJavascript 取走 */
+window.__qhDump = function () {
+  try { return localStorage.getItem('qh-timetable-v3') || ''; } catch (e) { return ''; }
+};
+</script>
+</body>
+</html>
