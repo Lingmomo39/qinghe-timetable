@@ -148,7 +148,7 @@ fun seedData(): TimetableData {
             )
         }
     }
-    d.profiles.add(Profile(d.settings.klass, d.lessons))
+    d.profiles.add(Profile(d.settings.klass, LinkedHashMap(d.lessons)))
     val today = Calendar.getInstance()
     d.exams.add(Exam("物理单元测", Dates.ymd(Dates.addDays(today, 3))))
     d.exams.add(Exam("期末考试", Dates.ymd(Dates.addDays(today, 38))))

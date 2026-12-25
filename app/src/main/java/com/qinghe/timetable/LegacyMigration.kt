@@ -2,17 +2,20 @@ package com.qinghe.timetable
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.webkit.WebViewAssetLoader
+import java.io.ByteArrayInputStream
 
 /**
  * 旧版（WebView 版）数据迁移：老版本把全部数据存在 WebView 的
  * localStorage['qh-timetable-v3']，origin 是 https://appassets.androidplatform.net。
  *
  * 升级到纯原生后第一次启动时，用一个临时不可见 WebView 加载同 origin 的
- * assets/www/migrate.html 读出 JSON，成功后写入原生数据文件；之后不再有 WebView。
- * 整个过程异步进行，不阻塞首屏；失败就继续使用示例数据，不影响使用。
+ * migrate.html 读出 JSON，成功后写入原生数据文件；之后不再有 WebView。
+ * 不依赖 androidx.webkit：直接拦截请求返回 assets 里的字节，origin 与旧版一致。
  */
 object LegacyMigration {
 
@@ -22,10 +25,6 @@ object LegacyMigration {
     @SuppressLint("SetJavaScriptEnabled")
     fun read(ctx: Context, onDone: (String?) -> Unit) {
         val appCtx = ctx.applicationContext
-        val loader = WebViewAssetLoader.Builder()
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(appCtx))
-            .build()
-
         val web = WebView(appCtx)
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
@@ -33,34 +32,42 @@ object LegacyMigration {
         web.settings.allowContentAccess = false
         web.visibility = android.view.View.INVISIBLE
         var finished = false
+
+        fun finish(value: String?) {
+            if (finished) return
+            finished = true
+            try { web.loadUrl("about:blank"); web.destroy() } catch (_: Exception) {}
+            onDone(value)
+        }
+
         web.webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(view: WebView, request: android.webkit.WebResourceRequest): android.webkit.WebResourceResponse? =
-                loader.shouldInterceptRequest(request.url)
+            override fun shouldInterceptRequest(view: WebView, request: android.webkit.WebResourceRequest): WebResourceResponse? {
+                val u: Uri = request.url
+                if (u.host == "appassets.androidplatform.net" && u.path == "/assets/www/migrate.html") {
+                    return try {
+                        val data = appCtx.assets.open("www/migrate.html").readBytes()
+                        WebResourceResponse("text/html", "utf-8", ByteArrayInputStream(data))
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
+                return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+            }
 
             override fun onPageFinished(view: WebView, url: String) {
                 if (finished) return
-                finished = true
                 view.evaluateJavascript("(function(){try{return localStorage.getItem('$KEY')||'';}catch(e){return '';}})()") { raw ->
-                    val s = raw?.let { unquote(it) }?.takeIf { it.isNotEmpty() }
-                    try { view.loadUrl("about:blank"); view.destroy() } catch (_: Exception) {}
-                    onDone(s)
+                    finish(raw?.let { unquote(it) }?.takeIf { it.isNotEmpty() })
                 }
             }
         }
         try {
             web.loadUrl(URL)
         } catch (e: Exception) {
-            try { web.destroy() } catch (_: Exception) {}
-            onDone(null)
+            finish(null)
         }
         // 兜底：5 秒内没回调就按 "没有旧数据" 处理，避免一直等
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-            if (!finished) {
-                finished = true
-                try { web.destroy() } catch (_: Exception) {}
-                onDone(null)
-            }
-        }, 5000)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ finish(null) }, 5000)
     }
 
     private fun unquote(raw: String): String {

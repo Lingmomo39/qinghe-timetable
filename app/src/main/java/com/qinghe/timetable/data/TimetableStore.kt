@@ -68,8 +68,11 @@ class TimetableStore private constructor(context: Context) {
 
     fun save(notify: Boolean = true) {
         try {
-            data.profiles[data.activeProfile.coerceIn(0, data.profiles.size - 1)].lessons.clear()
-            data.profiles[data.activeProfile.coerceIn(0, data.profiles.size - 1)].lessons.putAll(data.lessons)
+            val profLessons = data.profiles[data.activeProfile.coerceIn(0, data.profiles.size - 1)].lessons
+            if (profLessons !== data.lessons) {
+                profLessons.clear()
+                profLessons.putAll(data.lessons)
+            }
             val tmp = File(appCtx.filesDir, "timetable.json.tmp")
             tmp.writeText(data.toJson().toString())
             if (!tmp.renameTo(file)) {

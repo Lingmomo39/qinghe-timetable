@@ -1,6 +1,7 @@
 package com.qinghe.timetable.ui
 
 import android.content.Context
+import android.os.Bundle
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -96,10 +97,17 @@ fun ExportScreen(
                     QhBtn("网页 HTML", Modifier.weight(1f), filled = false) { exportText(ctx, data, state, "html") }
                     QhBtn("CSV 文本", Modifier.weight(1f), filled = false) { exportText(ctx, data, state, "csv") }
                 }
-                QhBtn("分享卡 · 带二维码", Modifier.fillMaxWidth(), filled = false) {
-                    val bmp = shareCardBitmap(data, state)
-                    FileSaver.saveBitmap(ctx, "课程表分享卡.png", bmp)
-                    toast(ctx, "已保存到 下载/课程表分享卡.png")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QhBtn("Word .doc", Modifier.weight(1f), filled = false) { exportText(ctx, data, state, "doc") }
+                    QhBtn("分享卡 · 二维码", Modifier.weight(1f), filled = false) {
+                        val bmp = shareCardBitmap(data, state)
+                        FileSaver.saveBitmap(ctx, "课程表分享卡.png", bmp)
+                        toast(ctx, "已保存到 下载/课程表分享卡.png")
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QhBtn("系统打印", Modifier.weight(1f), filled = false) { printPoster(ctx, cfg, data) }
+                    QhBtn("备份导出", Modifier.weight(1f), filled = false) { exportBackup(ctx, data) }
                 }
             }
         }
@@ -171,6 +179,8 @@ fun exportText(ctx: Context, data: TimetableData, state: TimetableState, kind: S
             com.qinghe.timetable.export.Exporter.html(cfg, th))
         "csv" -> FileSaver.saveBytes(ctx, "课程表-${week}周.csv", "text/csv",
             com.qinghe.timetable.export.Exporter.csv(cfg))
+        "doc" -> FileSaver.saveBytes(ctx, "课程表-${week}周.doc", "application/msword",
+            com.qinghe.timetable.export.Exporter.doc(cfg, th))
     }
     toast(ctx, "已保存到 下载/课程表-${week}周.$kind")
 }
@@ -196,4 +206,42 @@ fun shareCardBitmap(data: TimetableData, state: TimetableState): android.graphic
     }.take(40)
     val qr = runCatching { com.qinghe.timetable.Qr.matrixFor(text) }.getOrNull()
     return Poster.renderShareCard(cfg, state.day, rows, times, qr)
+}
+
+
+/** 系统打印：把当前海报/课表交给 Android PrintManager */
+fun printPoster(ctx: Context, cfg: PosterConfig, data: TimetableData) {
+    try {
+        val pm = ctx.getSystemService(Context.PRINT_SERVICE) as android.print.PrintManager
+        val adapter = object : android.print.PrintDocumentAdapter() {
+            private lateinit var job: android.print.PrintDocumentInfo
+            override fun onLayout(old: android.print.PrintAttributes?, new: android.print.PrintAttributes?,
+                                  cancellationSignal: android.os.CancellationSignal?, callback: LayoutResultCallback, extras: android.os.Bundle?) {
+                job = android.print.PrintDocumentInfo.Builder("青禾课表")
+                    .setContentType(android.print.PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).build()
+                callback.onLayoutFinished(job, true)
+            }
+            override fun onWrite(pages: Array<out android.print.PageRange>?, destination: android.os.ParcelFileDescriptor,
+                                 cancellationSignal: android.os.CancellationSignal?, callback: WriteResultCallback) {
+                try {
+                    val bmp = com.qinghe.timetable.export.Poster.render(cfg)
+                    val pdf = com.qinghe.timetable.export.Exporter.pdfFromBitmap(bmp)
+                    android.os.ParcelFileDescriptor.AutoCloseOutputStream(destination).use { it.write(pdf) }
+                    callback.onWriteFinished(arrayOf(android.print.PageRange.ALL_PAGES))
+                } catch (e: Exception) {
+                    callback.onWriteFailed(e.message)
+                }
+            }
+        }
+        pm.print("青禾课表", adapter, android.print.PrintAttributes.Builder()
+            .setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4).build())
+    } catch (e: Exception) {
+        toast(ctx, "打印失败：" + (e.message ?: "系统不支持"))
+    }
+}
+
+fun exportBackup(ctx: Context, data: TimetableData) {
+    val json = data.toJson().toString(2)
+    FileSaver.saveBytes(ctx, "课程表备份.json", "application/json", json.toByteArray(Charsets.UTF_8))
+    toast(ctx, "已保存到 下载/课程表备份.json（导入请到工具 → 备份与恢复）")
 }

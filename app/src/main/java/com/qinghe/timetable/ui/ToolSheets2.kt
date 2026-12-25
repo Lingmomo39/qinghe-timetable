@@ -270,18 +270,60 @@ fun TrendSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> 
         SheetTitle("成绩趋势", "按时间看每次考试的折算分")
         val sorted = data.grades.sortedBy { it.date }
         if (sorted.size < 2) QhEmpty("至少记录两次成绩才能画趋势")
-        else Column {
-            sorted.forEach { g ->
-                val pct = (g.score / g.full.coerceAtLeast(1.0) * 100).coerceIn(0.0, 100.0)
-                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(g.date, Modifier.width(90.dp), fontSize = 12.sp)
-                    LinearProgressIndicator(progress = pct.toFloat() / 100f, modifier = Modifier.weight(1f))
-                    Text("%.0f".format(pct), Modifier.width(40.dp), fontSize = 12.sp)
+        else {
+            val values = sorted.map { (it.score / it.full.coerceAtLeast(1.0) * 100).coerceIn(0.0, 100.0).toFloat() }
+            val labels = sorted.map { it.date.take(5) }
+            LineChart(values, labels, Modifier.fillMaxWidth().height(180.dp).padding(vertical = 10.dp))
+            Column {
+                sorted.forEach { g ->
+                    val pct = (g.score / g.full.coerceAtLeast(1.0) * 100).coerceIn(0.0, 100.0)
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("${subjectName(g.subject)} · ${g.name}", Modifier.weight(1f), fontSize = 13.sp)
+                        Text("%.0f".format(pct), Modifier.width(40.dp), fontSize = 12.sp)
+                        Text(g.date, Modifier.width(90.dp), fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
         Spacer(Modifier.height(8.dp))
         QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+/** 简单折线图：纵轴 0–100，画点与折线 */
+@Composable
+fun LineChart(values: List<Float>, labels: List<String>, modifier: Modifier = Modifier) {
+    val lineColor = MaterialTheme.colorScheme.primary
+    val gridColor = MaterialTheme.colorScheme.outlineVariant
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val left = 28f
+        val bottom = h - 18f
+        val plotW = w - left - 8f
+        val plotH = bottom - 8f
+        for (i in 0..4) {
+            val y = bottom - plotH * i / 4f
+            drawLine(gridColor, androidx.compose.ui.geometry.Offset(left, y),
+                androidx.compose.ui.geometry.Offset(w - 4f, y), strokeWidth = 1.5f)
+        }
+        if (values.size >= 2) {
+            val step = plotW / (values.size - 1)
+            for (i in 0 until values.size - 1) {
+                val x1 = left + step * i
+                val y1 = bottom - plotH * values[i] / 100f
+                val x2 = left + step * (i + 1)
+                val y2 = bottom - plotH * values[i + 1] / 100f
+                drawLine(lineColor, androidx.compose.ui.geometry.Offset(x1, y1),
+                    androidx.compose.ui.geometry.Offset(x2, y2), strokeWidth = 4f)
+            }
+            values.forEachIndexed { i, v ->
+                val x = left + step * i
+                val y = bottom - plotH * v / 100f
+                drawCircle(lineColor, radius = 6f, center = androidx.compose.ui.geometry.Offset(x, y))
+            }
+        }
     }
 }
 

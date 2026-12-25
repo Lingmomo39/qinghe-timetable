@@ -18,7 +18,7 @@ import com.qinghe.timetable.data.*
 fun LessonDetailSheet(
     key: String, data: TimetableData, state: TimetableState,
     onDismiss: () -> Unit, onEdit: () -> Unit, onClear: () -> Unit,
-    onProgress: (String) -> Unit
+    onProgress: (String) -> Unit, onMove: (String) -> Unit
 ) {
     val l = data.lessons[key]
     val parts = key.split("-")
@@ -26,6 +26,10 @@ fun LessonDetailSheet(
     val pid = parts.getOrNull(1) ?: ""
     val p = state.periods.firstOrNull { it.id == pid }
     val todo = data.todos.count { !it.done && it.subject == l?.subject }
+    var progress by remember(key) { mutableStateOf(l?.progress ?: "") }
+    var moving by remember { mutableStateOf(false) }
+    var moveDay by remember { mutableStateOf(day) }
+    var movePid by remember { mutableStateOf(pid) }
 
     QhSheet(onDismiss) {
         Text(subjectName(l?.subject ?: ""), fontSize = 21.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
@@ -41,7 +45,6 @@ fun LessonDetailSheet(
             "教室" to (l?.room ?: "—").ifEmpty { "—" },
             "内容" to (l?.note ?: "—").ifEmpty { "—" },
             "周次" to when (l?.week) { "odd" -> "仅单周"; "even" -> "仅双周"; else -> "每周" },
-            "进度" to (l?.progress ?: "—").ifEmpty { "—" },
             "作业" to "$todo 项未完成"
         ).forEach { (k, v) ->
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
@@ -49,19 +52,37 @@ fun LessonDetailSheet(
                 Text(v, fontSize = 14.sp, modifier = Modifier.weight(1f))
             }
         }
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            progress, { progress = it },
+            label = { Text("学习进度（如 第 3 章 P48）") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
         Spacer(Modifier.height(14.dp))
         QhBtn("编辑这节课", Modifier.fillMaxWidth()) { onEdit() }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QhBtn("记进度", Modifier.weight(1f), filled = false) { onProgress(promptProgress(l?.progress ?: "")) }
+            QhBtn("保存进度", Modifier.weight(1f), filled = false) { onProgress(progress.trim()) }
             QhBtn("清空", Modifier.weight(1f), filled = false) { onClear() }
         }
+        Spacer(Modifier.height(8.dp))
+        QhBtn(if (moving) "取消搬移" else "搬到别的格子", Modifier.fillMaxWidth(), filled = false) { moving = !moving }
+        if (moving) {
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QhSelect("星期", (1..5).map { it.toString() to DAY_NAMES[it] }, moveDay.toString(), Modifier.weight(1f)) { moveDay = it.toInt() }
+                QhSelect("节次", state.periods.map { it.id to "${it.full}（${it.start}）" }, movePid, Modifier.weight(1f)) { movePid = it }
+            }
+            Spacer(Modifier.height(8.dp))
+            QhBtn("确认搬移（两格互换）", Modifier.fillMaxWidth()) {
+                if (moveDay == day && movePid == pid) {
+                    moving = false
+                } else {
+                    onMove(key + "->" + "$moveDay-$movePid")
+                }
+            }
+        }
     }
-}
-
-private fun promptProgress(old: String): String {
-    // 简化：点一次在「已学完」与旧值之间切换；真正的输入在编辑弹层里
-    return if (old.isEmpty()) "已学完" else ""
 }
 
 /** 课程编辑弹层 */

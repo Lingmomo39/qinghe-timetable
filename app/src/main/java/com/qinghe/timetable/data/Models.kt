@@ -208,7 +208,7 @@ class TimetableData {
             if (d.profiles.isEmpty()) {
                 d.profiles.add(Profile(s.klass, d.lessons))
             } else {
-                // 顶层 lessons 与当前班级保持一致
+                // 顶层 lessons 与当前班级保持一致（独立副本，避免两个 Map 被误当同一个）
                 d.lessons.clear()
                 d.lessons.putAll(d.profiles[d.activeProfile.coerceIn(0, d.profiles.size - 1)].lessons)
             }

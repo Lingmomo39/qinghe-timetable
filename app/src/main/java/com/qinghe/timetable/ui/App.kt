@@ -87,7 +87,12 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
             LessonDetailSheet(key, data, state, onDismiss = { detailKey = null },
                 onEdit = { detailKey = null; editKey = key },
                 onClear = { confirmClear = key },
-                onProgress = { actions.setProgress(key, it) })
+                onProgress = { actions.setProgress(key, it) },
+                onMove = { pair ->
+                    val (from, to) = pair.split("->")
+                    actions.swapLessons(from, to)
+                    detailKey = null
+                })
         }
         editKey?.let { key ->
             LessonEditSheet(

@@ -50,7 +50,7 @@ fun ToolSheet(
         "teachers" -> TeachersSheet(data, actions, onDismiss)
         "checkin" -> CheckinSheet(data, actions, onDismiss)
         "trend" -> TrendSheet(data, actions, onDismiss)
-        "speak" -> SimpleInfoSheet("朗读课表", "把今天的课表念出来", "朗读使用系统语音引擎，需要手机安装中文语音包。请回到今日页查看课程内容。", onDismiss)
+        "speak" -> SpeakSheet(data, state, onDismiss)
         "today-left" -> TodayLeftSheet(data, state, onDismiss)
         "weather" -> WeatherSheet(data, actions, onDismiss, ctx)
         "remind" -> RemindSheet(actions, onDismiss, ctx)
@@ -274,4 +274,48 @@ fun CopyTextSheet(data: TimetableData, state: TimetableState, onDismiss: () -> U
         Spacer(Modifier.height(8.dp))
         QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
     }
+}
+
+
+/** 朗读课表：用系统 TextToSpeech 念出今天（选中这天）的课程 */
+@Composable
+fun SpeakSheet(data: TimetableData, state: TimetableState, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    var tts by remember { mutableStateOf<android.speech.tts.TextToSpeech?>(null) }
+    val text = remember(data.lessons, state.day, state.weekNo) { buildSpeakText(data, state) }
+    DisposableEffect(Unit) {
+        tts = android.speech.tts.TextToSpeech(ctx) { }
+        onDispose {
+            try { tts?.stop(); tts?.shutdown() } catch (_: Exception) {}
+            tts = null
+        }
+    }
+    QhSheet(onDismiss) {
+        SheetTitle("朗读课表", "把今天的课表念出来")
+        Text(text, fontSize = 14.sp, modifier = Modifier.padding(vertical = 10.dp).heightIn(max = 200.dp).verticalScroll(rememberScrollState()))
+        QhBtn("开始朗读", Modifier.fillMaxWidth()) {
+            val t = tts
+            if (t == null) { toast(ctx, "语音引擎未就绪"); return@QhBtn }
+            t.language = java.util.Locale.SIMPLIFIED_CHINESE
+            t.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "timetable")
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("停止", Modifier.fillMaxWidth(), filled = false) { try { tts?.stop() } catch (_: Exception) {} }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+private fun buildSpeakText(data: TimetableData, state: TimetableState): String {
+    val sb = StringBuilder()
+    sb.append("第 ").append(state.weekNo).append(" 周，").append(DAY_NAMES.getOrElse(state.day) { "" }).append("。")
+    var count = 0
+    for (p in state.periods) {
+        val l = data.lessons["${state.day}-${p.id}"] ?: continue
+        if (!state.visible(l)) continue
+        count++
+        sb.append(p.label).append("，").append(subjectName(l.subject)).append("，").append(p.start).append("。")
+    }
+    if (count == 0) sb.append("今天没有课。")
+    return sb.toString()
 }
