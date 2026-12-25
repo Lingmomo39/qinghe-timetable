@@ -55,22 +55,11 @@ fun WeekScreen(
             }
         }
         item {
-            Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("course" to "课程表", "time" to "时刻表", "mix" to "混合").forEach { (k, label) ->
-                    val on = mode == k
-                    Surface(
-                        color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier.clickable { onSetMode(k) }
-                    ) {
-                        Text(
-                            label, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                            fontSize = 13.sp,
-                            color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-            }
+            QhSegmented(
+                items = listOf("course" to "课程表", "time" to "时刻表", "mix" to "混合"),
+                selectedKey = mode,
+                modifier = Modifier.padding(vertical = 4.dp)
+            ) { onSetMode(it) }
         }
         if (mode == "time") {
             items(periods.size, key = { "time-${periods[it].id}" }) { i ->

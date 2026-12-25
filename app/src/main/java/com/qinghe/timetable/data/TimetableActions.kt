@@ -100,6 +100,7 @@ class TimetableActions(private val store: TimetableStore) {
     fun setDarkSeed(hex: String) { settings.darkSeed = hex; store.save() }
     fun setDark(on: Boolean) { settings.dark = on; store.save() }
     fun setLiquidGlass(on: Boolean) { settings.liquidGlass = on; store.save() }
+    fun setGlassMode(mode: String) { settings.glassMode = mode; store.save() }
     fun setSubjectColor(subject: String, hex: String) { settings.subColors[subject] = hex; store.save() }
     fun resetSubjectColors() { settings.subColors.clear(); store.save() }
     fun setViewMode(mode: String) { settings.viewMode = mode; store.save() }

@@ -1,6 +1,7 @@
 package com.qinghe.timetable.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -54,10 +55,19 @@ fun TodayScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (d in 1..5) {
                     val on = d == day
+                    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    val pressed by androidx.compose.foundation.interaction.collectIsPressedAsState(interaction)
+                    val scale by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (pressed) 0.92f else 1f,
+                        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 900f),
+                        label = "dayChipScale"
+                    )
                     Surface(
                         color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f).clickable { onPickDay(d) }
+                        shape = RoundedCornerShape(22.dp),
+                        modifier = Modifier.weight(1f)
+                            .graphicsLayer { scaleX = scale; scaleY = scale }
+                            .clickable(interactionSource = interaction, indication = null) { onPickDay(d) }
                     ) {
                         Column(
                             Modifier.padding(vertical = 8.dp),

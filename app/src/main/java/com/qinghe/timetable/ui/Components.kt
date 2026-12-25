@@ -1,7 +1,11 @@
 package com.qinghe.timetable.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -9,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,17 +36,31 @@ fun QhTopBar(eyebrow: String, title: String, sub: String? = null, actions: @Comp
     }
 }
 
-/** 主按钮 / 次按钮 / 描边按钮 统一入口 */
+/** 主按钮 / 次按钮 / 描边按钮 统一入口：胶囊形状 + 按压缩放回弹 */
 @Composable
 fun QhBtn(text: String, modifier: Modifier = Modifier, filled: Boolean = true, enabled: Boolean = true, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = spring(dampingRatio = 0.5f, stiffness = 800f),
+        label = "btnScale"
+    )
+    val m = modifier.graphicsLayer { scaleX = scale; scaleY = scale }
     if (filled) {
-        Button(onClick = onClick, enabled = enabled, modifier = modifier, shape = RoundedCornerShape(50)) {
-            Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        }
+        Button(
+            onClick = onClick, enabled = enabled, modifier = m,
+            shape = RoundedCornerShape(50),
+            interactionSource = interaction,
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+        ) { Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
     } else {
-        FilledTonalButton(onClick = onClick, enabled = enabled, modifier = modifier, shape = RoundedCornerShape(50)) {
-            Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        }
+        FilledTonalButton(
+            onClick = onClick, enabled = enabled, modifier = m,
+            shape = RoundedCornerShape(50),
+            interactionSource = interaction,
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+        ) { Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
     }
 }
 
@@ -128,4 +147,65 @@ fun QhConfirm(title: String, text: String, onOk: () -> Unit, onCancel: () -> Uni
         confirmButton = { TextButton(onClick = onOk) { Text("确定") } },
         dismissButton = { TextButton(onClick = onCancel) { Text("取消") } }
     )
+}
+
+/**
+ * 胶囊分段控件：选中块用 spring 在各选项间滑动（流动性）。
+ * items: key to label，selectedKey 当前选中。
+ */
+@Composable
+fun QhSegmented(
+    items: List<Pair<String, String>>,
+    selectedKey: String,
+    modifier: Modifier = Modifier,
+    onSelect: (String) -> Unit
+) {
+    val count = items.size
+    val selectedIndex = items.indexOfFirst { it.first == selectedKey }.coerceAtLeast(0)
+    val pos by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = 420f),
+        label = "segPos"
+    )
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(50))
+            .padding(3.dp)
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val itemW = maxWidth / count
+            // 滑动的选中胶囊
+            Box(
+                Modifier
+                    .offset(x = itemW * pos)
+                    .width(itemW)
+                    .fillMaxHeight()
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+            )
+            Row(Modifier.fillMaxSize()) {
+                items.forEach { (key, label) ->
+                    val on = key == selectedKey
+                    Box(
+                        Modifier
+                            .weight(1f).fillMaxHeight()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { onSelect(key) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            label,
+                            fontSize = 13.sp,
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (on) MaterialTheme.colorScheme.onPrimary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

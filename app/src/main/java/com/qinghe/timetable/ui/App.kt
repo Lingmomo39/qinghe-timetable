@@ -2,6 +2,13 @@ package com.qinghe.timetable.ui
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -47,14 +54,24 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
     var editKey by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf<String?>(null) }
     val backdrop = rememberAppBackdrop()
-    Glass.enabled = s.liquidGlass
+    Glass.mode = s.glassMode
 
     MaterialTheme(colorScheme = colorScheme) {
         // 内容层铺满整屏（各页面自己留了底部空间），底部导航浮在内容之上，
         // 这样液态玻璃才能采样到内容层的画面。
         Box(Modifier.fillMaxSize().background(palette.bg)) {
             Box(Modifier.fillMaxSize().captureBackdrop(backdrop)) {
-                when (tab) {
+                // 页签切换：淡入 + 横向滑动（带缓动），tab 变化时过渡
+                AnimatedContent(
+                    targetState = tab,
+                    transitionSpec = {
+                        val dir = if (targetState > initialState) 1 else -1
+                        (fadeIn(tween(260)) + slideInHorizontally(tween(360)) { dir * it / 9 }) togetherWith
+                            (fadeOut(tween(180)) + slideOutHorizontally(tween(300)) { -dir * it / 9 })
+                    },
+                    label = "tabContent",
+                    modifier = Modifier.fillMaxSize()
+                ) { current -> when (current) {
                     0 -> TodayScreen(
                         data, state,
                         onOpenLesson = { d, p -> detailKey = "$d-$p" },
@@ -79,7 +96,7 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                         onPickStyle = { actions.setStyle(it) })
                     3 -> ToolsScreen(data) { sheet = it }
                     4 -> MeScreen(data, state, onOpenTool = { sheet = it })
-                }
+                } }
             }
             if (sheet == null && detailKey == null && editKey == null) {
                 Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) {

@@ -31,8 +31,17 @@ import com.kyant.backdrop.shadow.Shadow
  * - 性能：只在底部导航这种固定少量元素上用，不用在长列表的每一行。
  */
 object Glass {
-    /** 是否启用视觉效果（用户可在「莫奈取色」里关掉） */
-    var enabled: Boolean = true
+    /**
+     * 玻璃效果档位：
+     * - "off"    不透明（普通 Material 表面）
+     * - "glass"  半透明玻璃（高光 + 渐变，不做模糊）
+     * - "liquid" 液态玻璃（模糊 + 透镜折射，Android 12+ 真效果）
+     * 用户可在「莫奈取色 → 玻璃效果」里切换。
+     */
+    var mode: String = "liquid"
+
+    val enabled: Boolean get() = mode != "off"
+    val liquid: Boolean get() = mode == "liquid"
 }
 
 /** 给内容层挂上「可被液态玻璃采样」的标记：把 backdrop 传给需要绘制玻璃的组件 */
@@ -57,11 +66,13 @@ fun LiquidGlassBox(
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.4f
     val surfaceColor = if (dark) Color.Black.copy(0.28f) else Color.White.copy(0.34f)
     val baseModifier = if (!Glass.enabled) {
-        Modifier.background(surfaceColor, shape)
-    } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-        // Android 12 以下：库的渲染效果不会生效，用半透明玻璃渐变代替
+        // 不透明：普通 Material 表面
+        Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow, shape)
+    } else if (!Glass.liquid || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        // 玻璃档（或 Android 12 以下降级）：不做模糊折射，只保留半透明渐变与高光边
         Modifier.background(
-            Brush.verticalGradient(listOf(Color.White.copy(0.55f), Color.White.copy(0.28f))),
+            if (dark) Brush.verticalGradient(listOf(Color.White.copy(0.16f), Color.Black.copy(0.20f)))
+            else Brush.verticalGradient(listOf(Color.White.copy(0.62f), Color.White.copy(0.30f))),
             shape
         )
     } else {

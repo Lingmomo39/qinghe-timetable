@@ -65,15 +65,18 @@ fun ThemeSheet(actions: TimetableActions, data: TimetableData, onDismiss: () -> 
             QhBtn("浅色", Modifier.weight(1f), filled = false) { actions.setDark(false) }
             QhBtn("深色", Modifier.weight(1f)) { actions.setDark(true) }
         }
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(data.settings.liquidGlass, { actions.setLiquidGlass(it) })
-            Column(Modifier.weight(1f)) {
-                Text("液态玻璃效果", fontSize = 14.sp)
-                Text("底部导航使用模糊折射（Android 12+ 效果最好）", fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        Spacer(Modifier.height(10.dp))
+        Text("玻璃效果", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text("半透明玻璃，按键加亮边，按住时变亮", fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, bottom = 6.dp))
+        QhSegmented(
+            items = listOf("off" to "不透明", "glass" to "玻璃", "liquid" to "液态玻璃"),
+            selectedKey = data.settings.glassMode
+        ) { key ->
+            actions.setGlassMode(key)
         }
+        Text("性能开销：低端机可能略卡，可在「不透明 / 玻璃 / 液态玻璃」间切换",
+            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
         Spacer(Modifier.height(8.dp))
         QhBtn("完成", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
     }
