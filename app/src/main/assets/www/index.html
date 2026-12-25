@@ -35,7 +35,10 @@
   });
   setTimeout(function () {
     var v = document.getElementById('view');
-    if (v && v.innerHTML.trim().length < 20) show('页面脚本没有跑起来（#view 为空）。');
+    // 原生壳下 #view 本来就保持空白（由 Compose 原生页显示），不能据此判定启动失败
+    if (v && v.innerHTML.trim().length < 20 && !window.__qhBooted && !document.body.classList.contains('native-shell')) {
+      show('页面脚本没有跑起来（#view 为空）。');
+    }
   }, 3500);
 })();
 </script>

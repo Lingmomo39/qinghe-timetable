@@ -29,11 +29,18 @@ jobs:
       - name: 编译 APK
         run: gradle :app:assembleDebug --no-daemon --stacktrace
 
+      - name: 读取版本号
+        id: ver
+        run: |
+          V=$(grep -oE 'versionName[[:space:]]+"[^"]+"' app/build.gradle | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "版本号：$V"
+
       - name: 整理产物
         run: |
           mkdir -p dist
           ls -lh app/build/outputs/apk/debug/
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/qinghe-timetable-5.1-${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/qinghe-timetable-${{ steps.ver.outputs.version }}-${{ github.run_number }}.apk"
 
       - name: 上传构建产物
         uses: actions/upload-artifact@v4
@@ -45,8 +52,8 @@ jobs:
       - name: 自动发布 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.1.${{ github.run_number }}
-          name: 课程表 v5.1 (build ${{ github.run_number }})
+          tag_name: v${{ steps.ver.outputs.version }}.${{ github.run_number }}
+          name: 课程表 v${{ steps.ver.outputs.version }} (build ${{ github.run_number }})
           body: |
             自动构建产物（commit ${{ github.sha }}）。
             下载下面的 APK 直接安装，首次安装需允许「未知来源」。

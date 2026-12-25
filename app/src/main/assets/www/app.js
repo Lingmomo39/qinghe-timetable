@@ -2,7 +2,7 @@
   'use strict';
 
   var LS = 'qh-timetable-v3';
-  var APP_VERSION = '5.1';
+  var APP_VERSION = '5.2';
   var REPO = 'Lingmomo39/qinghe-timetable';
   var LOCAL_QUOTES = [
     '今日事，今日毕。', '不积跬步，无以至千里。', '业精于勤，荒于嬉。', '读书破万卷，下笔如有神。',
@@ -1316,28 +1316,7 @@
   };
   function weatherLabel(code) { return WEATHER_TXT[code] || ['未知', '🌡']; }
 
-  function loadWeather() {
-    var box = document.getElementById('w-body');
-    if (box) box.innerHTML = '<p class="hint">正在获取…</p>';
-    var city = (document.getElementById('w-city') || {}).value || S.city;
-    fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(city) + '&count=1&language=zh&format=json')
-      .then(function (r) { return r.json(); })
-      .then(function (g) {
-        if (!g.results || !g.results.length) throw new Error('没找到这个城市');
-        var loc = g.results[0];
-        return fetch('https://api.open-meteo.com/v1/forecast?latitude=' + loc.latitude + '&longitude=' + loc.longitude +
-          '&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min' +
-          '&timezone=auto&forecast_days=3').then(function (r2) { return r2.json(); })
-          .then(function (w) {
-            S.city = city; S.weather = { at: Date.now(), cur: w.current, daily: w.daily, name: loc.name };
-            save();
-            renderWeather(S.weather);
-          });
-      })
-      .catch(function (e) {
-        if (box) box.innerHTML = '<p class="hint">获取失败（' + (e.message || '无网络') + '）。App 本身不联网，天气需要连网。</p>';
-      });
-  }
+  /* 旧版 open-meteo 版 loadWeather 已被下方 vvhan 优先的版本取代，这里只保留渲染函数供回退使用 */
   function renderWeather(w) {
     var box = document.getElementById('w-body');
     if (!box || !w) return;
@@ -1625,7 +1604,7 @@
       '<div class="upd-perm" id="updPerm" hidden></div>' +
       '<div class="upd-actions"><button class="btn tonal" id="updCancel" data-act="update-cancel">取消下载</button>' +
       '<button class="btn filled" id="updGo" data-act="update-go">下载安装</button></div></div>');
-    if (window.AndroidBridge && window.AndroidBridge.downloadUpdate) startUpdateDownload();
+    // 不自动下载：等用户点「下载安装」再触发，避免一检查更新就开始下载安装包
     // Release 说明若只是自动生成的占位文案，改用仓库 CHANGELOG 的最新一节
     var isGeneric = notes.length < 80 || notes.indexOf('自动构建产物') >= 0 || notes.indexOf('自动构建') === 0;
     if (isGeneric) {
@@ -2500,6 +2479,7 @@
       if (appEl) appEl.insertAdjacentHTML('afterbegin', '<div id="view" class="view"></div><div id="fabHost"></div>');
     }
     render();
+    window.__qhBooted = true;
     initNavDrag();
 
     var splash = document.getElementById('splash');
