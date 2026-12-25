@@ -195,12 +195,12 @@ class TimetableData {
             if (periodsJson != null && periodsJson.length() > 0) {
                 s.periods = periodsFromJson(periodsJson).toMutableList()
             }
-            d.readLessons(o.optJSONObject("lessons"), d.lessons)
+            readLessons(o.optJSONObject("lessons"), d.lessons)
             o.optJSONArray("profiles")?.let { arr ->
                 for (i in 0 until arr.length()) {
                     val p = arr.optJSONObject(i) ?: continue
                     val prof = Profile(p.optString("name", ""), mutableMapOf())
-                    d.readLessons(p.optJSONObject("lessons"), prof.lessons)
+                    readLessons(p.optJSONObject("lessons"), prof.lessons)
                     d.profiles.add(prof)
                 }
             }

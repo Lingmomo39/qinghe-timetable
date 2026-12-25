@@ -72,8 +72,6 @@ fun ToolSheet(
     }
 }
 
-private fun toast(ctx: Context, msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
-
 @Composable
 fun SheetTitle(title: String, sub: String? = null) {
     Text(title, fontSize = 21.sp, fontWeight = FontWeight.Bold)

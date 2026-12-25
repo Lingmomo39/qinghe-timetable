@@ -1,5 +1,7 @@
 package com.qinghe.timetable.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
@@ -146,6 +148,7 @@ fun SubjectColorsSheet(data: TimetableData, actions: TimetableActions, onDismiss
 
 @Composable
 fun GradesSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
     var subject by remember { mutableStateOf("chinese") }
     var name by remember { mutableStateOf("") }
     var score by remember { mutableStateOf("") }
@@ -167,7 +170,7 @@ fun GradesSheet(data: TimetableData, actions: TimetableActions, onDismiss: () ->
         Spacer(Modifier.height(8.dp))
         QhBtn("记一笔", Modifier.fillMaxWidth()) {
             val sc = score.toDoubleOrNull()
-            if (sc == null) toast(LocalContext.current, "填一下分数")
+            if (sc == null) toast(ctx, "填一下分数")
             else {
                 actions.addGrade(subject, name, sc, full.toDoubleOrNull() ?: 100.0,
                     date.ifEmpty { Dates.ymd(Calendar.getInstance()) })
@@ -471,6 +474,7 @@ fun FocusStatsSheet(data: TimetableData, onDismiss: () -> Unit) {
 
 @Composable
 fun ProfileSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
     var nickname by remember { mutableStateOf(data.settings.nickname) }
     var avatar by remember { mutableStateOf(data.settings.avatar) }
     var school by remember { mutableStateOf(data.settings.school) }
@@ -490,7 +494,7 @@ fun ProfileSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -
         Spacer(Modifier.height(10.dp))
         QhBtn("保存", Modifier.fillMaxWidth()) {
             actions.saveProfile(nickname, avatar, school, klass, weekNo.toIntOrNull() ?: 1, base)
-            toast(LocalContext.current, "已更新")
+            toast(ctx, "已更新")
             onDismiss()
         }
     }
@@ -498,7 +502,8 @@ fun ProfileSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -
 
 @Composable
 fun AboutSheet(data: TimetableData, onDismiss: () -> Unit) {
-    val crash = remember { CrashRecorder.read(LocalContext.current) }
+    val ctx = LocalContext.current
+    val crash = remember { com.qinghe.timetable.CrashRecorder.read(ctx) }
     QhSheet(onDismiss) {
         SheetTitle("关于青禾课程表", "v${com.qinghe.timetable.AppInfo.VERSION} · 纯原生版")
         Text("今日课表 · 全周网格 · 加课改课 · 单双周 · 倒计时 · 课程搜索 · 课时统计 · 作业清单 · 番茄钟 · 备份恢复 · 海报导出（PNG / PDF / xlsx / docx / HTML / CSV）· 莫奈取色 · 深色模式 · 34 个工具",
