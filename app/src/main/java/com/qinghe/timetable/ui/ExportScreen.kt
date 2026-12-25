@@ -63,7 +63,12 @@ fun ExportScreen(
             val modeName = when (data.settings.viewMode) {
                 "time" -> "时刻表"; "mix" -> "混合表"; else -> "课程表"
             }
-            QhTopBar("导出与分享", modeName, "9 种风格 · 9 种格式") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("导出与分享", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(modeName, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    Text("9 种风格 · 9 种格式", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 TextButton(onClick = onOpenSettings) { Text("编辑", fontSize = 14.sp) }
             }
         }

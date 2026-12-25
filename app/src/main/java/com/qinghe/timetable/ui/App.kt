@@ -38,8 +38,9 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
     val s = data.settings
     val palette = rememberPalette(s.seed, s.darkSeed, s.dark)
     val colorScheme = remember(s.seed, s.darkSeed, s.dark) {
-        qhColorScheme(Monet.scheme(if (s.dark) s.darkSeed else s.seed, s.dark), s.dark)
+        iosColorScheme(Monet.scheme(if (s.dark) s.darkSeed else s.seed, s.dark), s.dark)
     }
+    val primaryColor = argb(Monet.scheme(if (s.dark) s.darkSeed else s.seed, s.dark).primary)
 
     var day by remember { mutableIntStateOf(1) }
     var weekOffset by remember { mutableIntStateOf(0) }
@@ -86,6 +87,8 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
         // 内容层铺满整屏（各页面自己留了底部空间），底部导航浮在内容之上，
         // 这样液态玻璃才能采样到内容层的画面。
         Box(Modifier.fillMaxSize().background(palette.bg)) {
+            // iOS 氛围光斑：给液态玻璃提供真实可折射的色彩与明暗
+            AmbientBackdrop(s.dark, primaryColor, Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().captureBackdrop(backdrop)) {
                 // 页签切换：淡入 + 横向滑动（带缓动），tab 变化时过渡
                 AnimatedContent(

@@ -43,18 +43,28 @@ fun TodayScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
-            QhTopBar(
-                eyebrow = "${data.settings.school} · ${data.settings.klass}",
-                title = "第 ${state.weekNo} 周",
-                sub = "${Dates.mdCN(state.dayDate(1))} – ${Dates.mdCN(state.dayDate(5))}"
-            ) {
-                TextButton(onClick = onPrevWeek) { Text("‹", fontSize = 22.sp) }
-                TextButton(onClick = onNextWeek) { Text("›", fontSize = 22.sp) }
-                TextButton(onClick = onSearch) { Text("⌕", fontSize = 20.sp) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("${data.settings.school} · ${data.settings.klass}", fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("第 ${state.weekNo} 周", fontSize = 32.sp, fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface)
+                    Text("${Dates.mdCN(state.dayDate(1))} – ${Dates.mdCN(state.dayDate(5))}", fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                IconButton(onClick = onPrevWeek) { Text("‹", fontSize = 24.sp) }
+                IconButton(onClick = onNextWeek) { Text("›", fontSize = 24.sp) }
+                IconButton(onClick = onSearch) { Text("⌕", fontSize = 20.sp) }
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.fillMaxWidth().background(
+                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f),
+                    RoundedCornerShape(22.dp)
+                ).padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 for (d in 1..5) {
                     val on = d == day
                     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -65,8 +75,9 @@ fun TodayScreen(
                         label = "dayChipScale"
                     )
                     Surface(
-                        color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = RoundedCornerShape(22.dp),
+                        color = if (on) Color.White.copy(alpha = 0.95f) else Color.Transparent,
+                        shape = RoundedCornerShape(18.dp),
+                        shadowElevation = if (on) 2.dp else 0.dp,
                         modifier = Modifier.weight(1f)
                             .graphicsLayer { scaleX = scale; scaleY = scale }
                             .clickable(interactionSource = interaction, indication = null) { onPickDay(d) }
@@ -76,9 +87,9 @@ fun TodayScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(DAY_NAMES[d].removePrefix("周"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                                color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                                color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                             Text(Dates.md(state.dayDate(d)), fontSize = 11.sp,
-                                color = if (on) MaterialTheme.colorScheme.onPrimary.copy(alpha = .85f)
+                                color = if (on) MaterialTheme.colorScheme.primary.copy(alpha = .75f)
                                 else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -113,7 +124,6 @@ fun TodayScreen(
             val key = "$day-${p.id}"
             val l = data.lessons[key]
             val shown = state.visible(l)
-            val done = real && i < nowIdx
             val now = real && i == nowIdx
             val next = real && i == nextIdx && !now
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -122,13 +132,10 @@ fun TodayScreen(
                     Text(p.start, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Spacer(Modifier.width(8.dp))
-                val bg = when {
-                    now || next -> MaterialTheme.colorScheme.primary.copy(alpha = .14f)
-                    done -> MaterialTheme.colorScheme.surfaceContainer
-                    else -> MaterialTheme.colorScheme.surfaceContainerLow
-                }
                 Surface(
-                    color = bg, shape = RoundedCornerShape(16.dp),
+                    color = if (now || next) Color.White.copy(alpha = 0.90f)
+                            else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f),
+                    shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     Row(

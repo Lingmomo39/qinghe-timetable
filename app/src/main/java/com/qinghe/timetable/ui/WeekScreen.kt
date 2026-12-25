@@ -42,7 +42,7 @@ fun WeekScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("全周视图", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("第 ${state.weekNo} 周", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("第 ${state.weekNo} 周", fontSize = 30.sp, fontWeight = FontWeight.Bold)
                     Text(
                         "${Dates.md(state.dayDate(1))} – ${Dates.md(state.dayDate(5))} · " +
                             (if (state.weekType == "odd") "单周" else "双周"),
@@ -106,9 +106,9 @@ fun WeekScreen(
                         Box(
                             Modifier.weight(1f).padding(2.dp).height(52.dp)
                                 .background(
-                                    if (l != null && shown) Color(parseHexColor(subjectColor(data, l.subject))).copy(alpha = .12f)
-                                    else MaterialTheme.colorScheme.surfaceContainerLow,
-                                    RoundedCornerShape(10.dp)
+                                    if (l != null && shown) Color(parseHexColor(subjectColor(data, l.subject))).copy(alpha = .16f)
+                                    else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .85f),
+                                    RoundedCornerShape(14.dp)
                                 )
                                 .then(if (isNow) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp)) else Modifier)
                                 .clickable {

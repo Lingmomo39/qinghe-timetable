@@ -14,6 +14,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,41 +54,60 @@ fun QhBtn(text: String, modifier: Modifier = Modifier, filled: Boolean = true, e
             onClick = onClick, enabled = enabled, modifier = m,
             shape = RoundedCornerShape(50),
             interactionSource = interaction,
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 11.dp),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
         ) { Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
     } else {
         FilledTonalButton(
             onClick = onClick, enabled = enabled, modifier = m,
             shape = RoundedCornerShape(50),
             interactionSource = interaction,
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 11.dp),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
         ) { Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
     }
 }
 
-/** 设置项行 */
+/** iOS 分组列表行：半透明行底 + 细分隔线，常配合 IosSettingsGroup 使用 */
 @Composable
 fun QhTile(title: String, desc: String? = null, glyph: String? = null, onClick: () -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable(onClick = onClick)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val bg = if (pressed) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent
+    Row(
+        Modifier.fillMaxWidth().background(bg)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (glyph != null) {
-                Box(
-                    Modifier.size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center
-                ) { Text(glyph, fontSize = 16.sp, color = MaterialTheme.colorScheme.onPrimaryContainer) }
-                Spacer(Modifier.width(12.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                if (!desc.isNullOrEmpty()) Text(desc, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text("›", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (glyph != null) {
+            Box(
+                Modifier.size(32.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), RoundedCornerShape(9.dp)),
+                contentAlignment = Alignment.Center
+            ) { Text(glyph, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary) }
+            Spacer(Modifier.width(12.dp))
         }
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 16.sp, fontWeight = FontWeight.Normal)
+            if (!desc.isNullOrEmpty()) Text(desc, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text("›", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
     }
+}
+
+/** iOS 设置分组：多行包在一个圆角玻璃卡片里，行间细分隔线 */
+@Composable
+fun IosSettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+    IosGroupCard {
+        content()
+        // 用分隔线包在每行后面更自然，这里由调用方在行间插入
+    }
+}
+
+@Composable
+fun IosRowDivider() {
+    Box(Modifier.fillMaxWidth().padding(start = 58.dp).height(0.6.dp)
+        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)))
 }
 
 /** 统计小卡片 */
@@ -131,7 +152,11 @@ fun QhSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.25f)
+            Color(0xFF1C1C1E) else Color(0xFFF9F9FB),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = { Box(Modifier.padding(vertical = 10.dp).size(width = 38.dp, height = 5.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))) }
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), content = content)
     }
@@ -171,7 +196,7 @@ fun QhSegmented(
         modifier
             .fillMaxWidth()
             .height(44.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.75f), RoundedCornerShape(50))
             .padding(3.dp)
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -182,7 +207,8 @@ fun QhSegmented(
                     .offset(x = itemW * pos)
                     .width(itemW)
                     .fillMaxHeight()
-                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.95f), RoundedCornerShape(50))
+                    .graphicsLayer { shadowElevation = 2.dp.toPx() }
             )
             Row(Modifier.fillMaxSize()) {
                 items.forEach { (key, label) ->
@@ -200,7 +226,7 @@ fun QhSegmented(
                             label,
                             fontSize = 13.sp,
                             fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (on) MaterialTheme.colorScheme.onPrimary
+                            color = if (on) MaterialTheme.colorScheme.onSurface
                             else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
