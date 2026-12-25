@@ -21,6 +21,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import com.qinghe.timetable.data.*
 import com.qinghe.timetable.export.Poster
 import com.qinghe.timetable.export.PosterConfig
@@ -42,17 +46,17 @@ fun ExportScreen(
     }
     // 预览在后台线程生成，避免进导出页卡住主线程
     var preview by remember(cfg) { mutableStateOf<android.graphics.Bitmap?>(null) }
-    LaunchedEffect(cfg) {
-        preview = null
-        val bmp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            when (data.settings.viewMode) {
-                "time" -> Poster.renderTimeTable(cfg)
-                "mix" -> Poster.renderMix(cfg)
-                else -> Poster.render(cfg)
+        LaunchedEffect(cfg) {
+            preview = null
+            val bmp = withContext(Dispatchers.Default) {
+                when (data.settings.viewMode) {
+                    "time" -> Poster.renderTimeTable(cfg)
+                    "mix" -> Poster.renderMix(cfg)
+                    else -> Poster.render(cfg)
+                }
             }
+            preview = bmp
         }
-        preview = bmp
-    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -104,23 +108,21 @@ fun ExportScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QhBtn("PNG 图片", Modifier.weight(1f)) { exportImage(ctx, cfg, data, state, "png") }
-                    QhBtn("PDF 文档", Modifier.weight(1f), filled = false) { exportImage(ctx, cfg, data, state, "pdf") }
+                    QhBtn("PNG 图片", Modifier.weight(1f)) { asyncExport(ctx, cfg, data, state, "png") }
+                    QhBtn("PDF 文档", Modifier.weight(1f), filled = false) { asyncExport(ctx, cfg, data, state, "pdf") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QhBtn("Excel 表格", Modifier.weight(1f), filled = false) { exportText(ctx, data, state, "xlsx") }
-                    QhBtn("Word 文档", Modifier.weight(1f), filled = false) { exportText(ctx, data, state, "docx") }
+                    QhBtn("Excel 表格", Modifier.weight(1f), filled = false) { asyncExport(ctx, cfg, data, state, "xlsx") }
+                    QhBtn("Word 文档", Modifier.weight(1f), filled = false) { asyncExport(ctx, cfg, data, state, "docx") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QhBtn("网页 HTML", Modifier.weight(1f), filled = false) { exportText(ctx, data, state, "html") }
-                    QhBtn("CSV 文本", Modifier.weight(1f), filled = false) { exportText(ctx, data, state, "csv") }
+                    QhBtn("网页 HTML", Modifier.weight(1f), filled = false) { asyncExport(ctx, cfg, data, state, "html") }
+                    QhBtn("CSV 文本", Modifier.weight(1f), filled = false) { asyncExport(ctx, cfg, data, state, "csv") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QhBtn("Word .doc", Modifier.weight(1f), filled = false) { exportText(ctx, data, state, "doc") }
+                    QhBtn("Word .doc", Modifier.weight(1f), filled = false) { asyncExport(ctx, cfg, data, state, "doc") }
                     QhBtn("分享卡 · 二维码", Modifier.weight(1f), filled = false) {
-                        val bmp = shareCardBitmap(data, state)
-                        FileSaver.saveBitmap(ctx, "课程表分享卡.png", bmp)
-                        toast(ctx, "已保存到 下载/课程表分享卡.png")
+                        asyncExport(ctx, cfg, data, state, "share")
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -138,12 +140,42 @@ fun ExportScreen(
 
 fun toast(ctx: Context, msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
 
+/** 所有导出都在后台线程执行，避免 1600×1200 海报渲染卡住主线程 */
+private fun asyncExport(
+    ctx: Context, cfg: PosterConfig, data: TimetableData, state: TimetableState, kind: String
+) {
+    val appCtx = ctx.applicationContext
+    Toast.makeText(appCtx, "正在生成…", Toast.LENGTH_SHORT).show()
+    CoroutineScope(Dispatchers.Default).launch {
+        try {
+            when (kind) {
+                "png", "pdf" -> exportImage(appCtx, cfg, data, state, kind)
+                "share" -> {
+                    val bmp = shareCardBitmap(data, state)
+                    FileSaver.saveBitmap(appCtx, "课程表分享卡.png", bmp)
+                    Toast.makeText(appCtx, "已保存到 下载/课程表分享卡.png", Toast.LENGTH_SHORT).show()
+                }
+                else -> {
+                    exportText(appCtx, data, state, kind)
+                    Toast.makeText(appCtx, "已保存到 下载/${exportFileName(data, state, kind)}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        } catch (e: Exception) {
+            Toast.makeText(appCtx, "导出失败：" + (e.message ?: "请重试"), Toast.LENGTH_SHORT).show()
+        }
+    }
+}
+
+private fun exportFileName(data: TimetableData, state: TimetableState, kind: String): String =
+    "课程表-${state.weekNo}周.$kind"
+
 fun buildPosterConfig(data: TimetableData, state: TimetableState): PosterConfig {
     val grid = mutableListOf<MutableList<String?>>()
     for (c in 0 until 5) {
         val col = mutableListOf<String?>()
-        for (r in 0 until 8) {
-            val p = state.periods.getOrNull(r + 1)
+        val rows = state.periods.size.coerceAtMost(12)
+        for (r in 0 until rows) {
+            val p = state.periods.getOrNull(r)
             if (p == null) { col.add(null); continue }
             val l = data.lessons["${c + 1}-${p.id}"]
             col.add(if (l != null && state.visible(l)) subjectShort(l.subject) else null)

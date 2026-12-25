@@ -5,8 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,11 +24,12 @@ import java.util.Calendar
 @Composable
 fun ToolSheet(
     key: String, data: TimetableData, state: TimetableState, actions: TimetableActions,
-    palette: QhPalette, onDismiss: () -> Unit, onNavigate: (String) -> Unit
+    palette: QhPalette, backdrop: com.kyant.backdrop.Backdrop,
+    onDismiss: () -> Unit, onNavigate: (String) -> Unit
 ) {
     val ctx = LocalContext.current
     when (key) {
-        "search" -> SearchSheet(data, state, onDismiss)
+        "search" -> SearchSheet(data, state, onDismiss, onOpenLesson = { onNavigate("lesson:$it") })
         "stats" -> StatsSheet(data, onDismiss)
         "pomodoro" -> PomodoroSheet(actions, onDismiss)
         "todos" -> TodosSheet(data, actions, onDismiss)
@@ -41,6 +41,7 @@ fun ToolSheet(
         "theme" -> ThemeSheet(actions, data, onDismiss)
         "dark" -> SimpleActionSheet("深色模式",
             if (data.settings.dark) "当前已开启，关闭后回到浅色。请回到设置切换。" else "当前是浅色，打开后立即切换。", onDismiss)
+        "auto-update" -> AutoUpdateSheet(actions, data, onDismiss)
         "guide" -> GuideSheet(onDismiss)
         "about" -> AboutSheet(data, onDismiss)
         "open-source" -> OpenSourceSheet(onDismiss)
@@ -74,8 +75,7 @@ fun ToolSheet(
             },
             onDismiss = onDismiss
         )
-        "quick-panel" -> SimpleInfoSheet("快捷编辑", "批量改科目、增删行",
-            "请在全周页顶部点「编辑」打开快捷面板；节次设置里可以增删节次行。", onDismiss)
+        "quick-panel" -> PeriodsSheet(data, actions, onDismiss)
         "profile" -> ProfileSheet(data, actions, onDismiss)
         "poster-edit" -> PosterEditSheet(data, actions, state, onDismiss)
         else -> SimpleInfoSheet("工具", "这个工具暂时不可用", "", onDismiss)
@@ -106,6 +106,21 @@ fun SimpleActionSheet(title: String, body: String, onDismiss: () -> Unit) {
 }
 
 @Composable
+fun AutoUpdateSheet(actions: TimetableActions, data: TimetableData, onDismiss: () -> Unit) {
+    QhSheet(onDismiss) {
+        SheetTitle("自动检查更新", "开启后每天最多联网检查一次")
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().clickable { actions.setAutoUpdate(!data.settings.autoUpdate) }
+            .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("启动时自动检查新版本", Modifier.weight(1f), fontSize = 15.sp)
+            Switch(checked = data.settings.autoUpdate, onCheckedChange = { actions.setAutoUpdate(it) })
+        }
+        Spacer(Modifier.height(12.dp))
+        QhBtn("完成", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+@Composable
 fun GuideSheet(onDismiss: () -> Unit) {
     QhSheet(onDismiss) {
         SheetTitle("新手引导", "三步上手")
@@ -118,7 +133,7 @@ fun GuideSheet(onDismiss: () -> Unit) {
 
 /** 课程搜索 */
 @Composable
-fun SearchSheet(data: TimetableData, state: TimetableState, onDismiss: () -> Unit) {
+fun SearchSheet(data: TimetableData, state: TimetableState, onDismiss: () -> Unit, onOpenLesson: (String) -> Unit) {
     var q by remember { mutableStateOf("") }
     val hits = remember(q, data.lessons) {
         val s = q.trim()
@@ -133,13 +148,16 @@ fun SearchSheet(data: TimetableData, state: TimetableState, onDismiss: () -> Uni
         OutlinedTextField(q, { q = it }, singleLine = true,
             placeholder = { Text("科目 / 老师 / 教室") }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
         if (q.isNotBlank() && hits.isEmpty()) QhEmpty("没有找到「$q」相关的课")
-        Column(Modifier.padding(top = 8.dp)) {
+        Column(Modifier.padding(top = 8.dp).verticalScroll(rememberScrollState())) {
             hits.forEach { (key, l) ->
                 val parts = key.split("-")
                 val d = parts.getOrNull(0)?.toIntOrNull() ?: 1
                 val p = state.periods.firstOrNull { it.id == parts.getOrNull(1) }
                 QhTile("${subjectName(l.subject)} · ${DAY_NAMES.getOrElse(d) { "" }} ${p?.label ?: ""}",
-                    "${l.teacher} ${l.room}".trim(), null) { }
+                    "${l.teacher} ${l.room}".trim(), null) {
+                    onDismiss()
+                    onOpenLesson(key)
+                }
             }
         }
     }
@@ -152,7 +170,7 @@ fun StatsSheet(data: TimetableData, onDismiss: () -> Unit) {
     val total = data.lessons.size
     QhSheet(onDismiss) {
         SheetTitle("课时统计", "本周共 $total 节，${counts.size} 个科目")
-        Column(Modifier.padding(top = 12.dp)) {
+        Column(Modifier.padding(top = 12.dp).verticalScroll(rememberScrollState())) {
             counts.forEach { (sub, n) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(subjectName(sub), Modifier.width(76.dp), fontSize = 14.sp)
@@ -275,7 +293,7 @@ fun CopyTextSheet(data: TimetableData, state: TimetableState, onDismiss: () -> U
     }
     QhSheet(onDismiss) {
         SheetTitle("复制课表", "纯文本，直接发微信或备忘录")
-        Text(text, fontSize = 13.sp, modifier = Modifier.padding(vertical = 10.dp).heightIn(max = 260.dp).verticalScroll(rememberScrollState()))
+        Text(text, fontSize = 13.sp, modifier = Modifier.padding(vertical = 10.dp))
         QhBtn("复制", Modifier.fillMaxWidth()) {
             val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("timetable", text))
@@ -302,7 +320,7 @@ fun SpeakSheet(data: TimetableData, state: TimetableState, onDismiss: () -> Unit
     }
     QhSheet(onDismiss) {
         SheetTitle("朗读课表", "把今天的课表念出来")
-        Text(text, fontSize = 14.sp, modifier = Modifier.padding(vertical = 10.dp).heightIn(max = 200.dp).verticalScroll(rememberScrollState()))
+        Text(text, fontSize = 14.sp, modifier = Modifier.padding(vertical = 10.dp))
         QhBtn("开始朗读", Modifier.fillMaxWidth()) {
             val t = tts
             if (t == null) { toast(ctx, "语音引擎未就绪"); return@QhBtn }

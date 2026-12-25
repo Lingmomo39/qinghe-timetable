@@ -96,7 +96,8 @@ class TimetableActions(private val store: TimetableStore) {
     }
 
     // ---------------- 设置 ----------------
-    fun setSeed(hex: String) { settings.seed = hex; store.save() }
+    /** 浅色/深色共用同一个种子色，保证在任意模式下选色都立刻生效；深色主题页可再单独覆盖 darkSeed */
+    fun setSeed(hex: String) { settings.seed = hex; settings.darkSeed = hex; store.save() }
     fun setDarkSeed(hex: String) { settings.darkSeed = hex; store.save() }
     fun setDark(on: Boolean) { settings.dark = on; store.save() }
     fun setLiquidGlass(on: Boolean) { settings.liquidGlass = on; store.save() }

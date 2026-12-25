@@ -21,6 +21,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qinghe.timetable.data.*
+import com.qinghe.timetable.platform.WidgetUpdater
+import com.qinghe.timetable.reminder.TimetableReminder
 import java.util.Calendar
 
 /** 应用外壳：主题、底部导航、各页签切换、全局工具弹层 */
@@ -41,6 +43,7 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
         iosColorScheme(Monet.scheme(if (s.dark) s.darkSeed else s.seed, s.dark), s.dark)
     }
     val primaryColor = argb(Monet.scheme(if (s.dark) s.darkSeed else s.seed, s.dark).primary)
+    val tertiaryColor = argb(Monet.scheme(if (s.dark) s.darkSeed else s.seed, s.dark).tertiary)
 
     var day by remember { mutableIntStateOf(1) }
     var weekOffset by remember { mutableIntStateOf(0) }
@@ -58,7 +61,8 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
     LaunchedEffect(Unit) {
         try {
             com.qinghe.timetable.data.MirrorPrefs.init(ctx)
-            if (s.autoUpdate && System.currentTimeMillis() - com.qinghe.timetable.data.MirrorPrefs.lastCheck(ctx) > 24 * 3600 * 1000L) {
+            if (s.autoUpdate && System.currentTimeMillis() - com.qinghe.timetable.data.MirrorPrefs.lastCheck(ctx) > 24 * 3600 * 1000L
+                && com.qinghe.timetable.data.MirrorPrefs.lastTag(ctx) != dismissedTag) {
                 val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     com.qinghe.timetable.platform.UpdateChecker.fetchLatest(
                         com.qinghe.timetable.data.MirrorPrefs.source,
@@ -80,16 +84,25 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
     var detailKey by remember { mutableStateOf<String?>(null) }
     var editKey by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf<String?>(null) }
-    val backdrop = rememberAppBackdrop()
+    var dismissedTag by remember {
+        mutableStateOf(com.qinghe.timetable.data.MirrorPrefs.dismissedTag(ctx))
+    }
+    val backdrop = rememberAppBackdrop(s.dark)
     Glass.mode = s.glassMode
 
+    // 数据或设置变化时刷新桌面小组件与上课提醒
+    LaunchedEffect(version, data) {
+        WidgetUpdater.refresh(ctx, data, state)
+        TimetableReminder.reschedule(ctx, data)
+    }
+
     MaterialTheme(colorScheme = colorScheme) {
-        // 内容层铺满整屏（各页面自己留了底部空间），底部导航浮在内容之上，
-        // 这样液态玻璃才能采样到内容层的画面。
-        Box(Modifier.fillMaxSize().background(palette.bg)) {
-            // iOS 氛围光斑：给液态玻璃提供真实可折射的色彩与明暗
-            AmbientBackdrop(s.dark, primaryColor, Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().captureBackdrop(backdrop)) {
+        // 被 layerBackdrop 录制的节点必须包含不透明底色 + 氛围光斑 + 页面内容，
+        // 底部导航才能采样到真实的彩色画面并产生模糊与折射。
+        Box(Modifier.fillMaxSize().captureBackdrop(backdrop)) {
+            AmbientBackdrop(s.dark, primaryColor, Modifier.fillMaxSize(), animate = s.glassMode == "liquid")
+            BackgroundTint(s.dark, palette.bg)
+            Box(Modifier.fillMaxSize()) {
                 // 页签切换：淡入 + 横向滑动（带缓动），tab 变化时过渡
                 AnimatedContent(
                     targetState = tab,
@@ -109,7 +122,8 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                         onNextWeek = { weekOffset += 1 },
                         onSearch = { sheet = "search" },
                         onAdd = { d -> editKey = "$d-${s.periods.firstOrNull()?.id ?: "p1"}" },
-                        onPickDay = { day = it }
+                        onPickDay = { day = it },
+                        onOpenExam = { sheet = "exams" }
                     )
                     1 -> WeekScreen(
                         data, state,
@@ -117,26 +131,44 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                         onNextWeek = { weekOffset += 1 },
                         onOpenLesson = { detailKey = it },
                         onEditLesson = { editKey = it },
-                        onQuickPanel = { sheet = "quick-panel" },
+                        onQuickPanel = { sheet = "periods" },
                         onSetMode = { actions.setViewMode(it) }
                     )
                     2 -> ExportScreen(data, state, onOpenSettings = { sheet = "poster-edit" },
-                        onQuickPanel = { sheet = "quick-panel" }, onBackup = { sheet = "backup" },
+                        onQuickPanel = { sheet = "periods" }, onBackup = { sheet = "backup" },
                         onPickStyle = { actions.setStyle(it) })
                     3 -> ToolsScreen(data) { sheet = it }
-                    4 -> MeScreen(data, state, onOpenTool = { sheet = it })
+                    4 -> MeScreen(data, state, backdrop, onOpenTool = { sheet = it })
                 } }
             }
             // 自动检查到新版本时的提示条（点一下打开更新弹层）
             updateNotice?.let { note ->
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = RoundedCornerShape(50),
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)
-                        .clickable { updateNotice = null; sheet = "check-update" }
+                Row(
+                    Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(note, Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.clickable { updateNotice = null; sheet = "check-update" }
+                    ) {
+                        Text(note, Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.clickable {
+                            val tag = com.qinghe.timetable.data.MirrorPrefs.lastTag(ctx)
+                            dismissedTag = tag
+                            com.qinghe.timetable.data.MirrorPrefs.dismiss(ctx, tag)
+                            updateNotice = null
+                        }
+                    ) {
+                        Text("忽略", Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
             if (sheet == null && detailKey == null && editKey == null) {
@@ -169,8 +201,26 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                 onCancel = { confirmClear = null })
         }
         sheet?.let { key ->
-            ToolSheet(key, data, state, actions, palette, onDismiss = { sheet = null }, onNavigate = { sheet = it })
+            ToolSheet(key, data, state, actions, palette, backdrop,
+                onDismiss = { sheet = null },
+                onNavigate = {
+                    if (it.startsWith("lesson:")) detailKey = it.removePrefix("lesson:")
+                    else sheet = it
+                })
         }
+    }
+}
+
+/** 半透明色调，让 Atmosphere 光斑透出来参与玻璃折射，同时保留莫奈主题色倾向 */
+@Composable
+private fun BackgroundTint(dark: Boolean, tint: Color) {
+    val anim by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (dark) 0.18f else 0.22f,
+        animationSpec = androidx.compose.animation.core.tween(400),
+        label = "bgTint"
+    )
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        drawRect(tint.copy(alpha = anim))
     }
 }
 

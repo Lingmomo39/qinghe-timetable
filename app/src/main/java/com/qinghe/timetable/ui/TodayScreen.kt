@@ -29,7 +29,8 @@ fun TodayScreen(
     onNextWeek: () -> Unit,
     onSearch: () -> Unit,
     onAdd: (Int) -> Unit,
-    onPickDay: (Int) -> Unit
+    onPickDay: (Int) -> Unit,
+    onOpenExam: () -> Unit = {}
 ) {
     val nowMin = rememberNowMinutes()
     val periods = data.settings.periods
@@ -93,6 +94,32 @@ fun TodayScreen(
                                 color = if (on) MaterialTheme.colorScheme.primary.copy(alpha = .75f)
                                 else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                    }
+                }
+            }
+        }
+        val soonExam = remember(data.exams) {
+            val today = Calendar.getInstance()
+            data.exams.mapNotNull { e ->
+                val d = Dates.parse(e.date)
+                val days = Dates.daysBetween(today, d)
+                if (days in 0..14) e to days else null
+            }.minByOrNull { it.second }
+        }
+        if (soonExam != null) {
+            val (exam, days) = soonExam
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenExam)
+                ) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("⚑ ${exam.name}", Modifier.weight(1f), fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text(if (days == 0) "就是今天" else "还有 $days 天", fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
                 }
             }

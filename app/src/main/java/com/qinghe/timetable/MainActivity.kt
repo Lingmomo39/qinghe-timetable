@@ -12,6 +12,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import com.qinghe.timetable.data.TimetableActions
 import com.qinghe.timetable.data.TimetableStore
+import com.qinghe.timetable.platform.WidgetUpdater
+import com.qinghe.timetable.reminder.TimetableReminder
 import com.qinghe.timetable.ui.AppShell
 import org.json.JSONObject
 
@@ -62,6 +64,13 @@ class MainActivity : ComponentActivity() {
     private fun startUi() {
         if (uiStarted) return
         uiStarted = true
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1002)
+        }
+        TimetableReminder.reschedule(this, store.data)
+        WidgetUpdater.refresh(this, store.data, com.qinghe.timetable.data.TimetableState(store.data.settings))
         setContent { AppShell(store, actions, tab) { tab = it } }
     }
 

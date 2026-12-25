@@ -8,6 +8,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -110,6 +112,26 @@ fun IosRowDivider() {
         .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)))
 }
 
+/** iOS 开关行：整行可点，右侧 iOS 风格胶囊开关 */
+@Composable
+fun QhSwitchTile(title: String, desc: String? = null, checked: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(32.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), RoundedCornerShape(9.dp)),
+            contentAlignment = Alignment.Center
+        ) { Text("⏰", fontSize = 15.sp, color = MaterialTheme.colorScheme.primary) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 16.sp, fontWeight = FontWeight.Normal)
+            if (!desc.isNullOrEmpty()) Text(desc, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = { onToggle() })
+    }
+}
+
 /** 统计小卡片 */
 @Composable
 fun QhStatRow(items: List<Pair<String, String>>) {
@@ -149,16 +171,20 @@ fun QhSection(title: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QhSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.25f
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.25f)
-            Color(0xFF1C1C1E) else Color(0xFFF9F9FB),
+        containerColor = if (dark) Color(0xFF1C1C1E) else Color(0xFFF9F9FB),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = { Box(Modifier.padding(vertical = 10.dp).size(width = 38.dp, height = 5.dp)
             .background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))) }
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), content = content)
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp).padding(bottom = 24.dp),
+            content = content
+        )
     }
 }
 

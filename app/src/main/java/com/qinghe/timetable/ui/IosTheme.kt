@@ -17,13 +17,11 @@ import com.qinghe.timetable.ui.Monet.Scheme
  * 相比 Material 的表面层级，iOS 更克制：背景一整片冷灰，内容以白色圆角分组容器呈现。
  */
 fun iosColorScheme(scheme: Scheme, dark: Boolean): ColorScheme {
-    val primary = androidx.compose.ui.graphics.Color(android.graphics.Color.argb(
-        255,
-        (scheme.primary shr 16 and 0xFF).toInt(),
-        (scheme.primary shr 8 and 0xFF).toInt(),
-        (scheme.primary and 0xFF).toInt()
-    ))
-    val onPrimary = Color.White
+    val primary = Color(scheme.primary.toInt())
+    val onPrimary = Color(scheme.onPrimary.toInt())
+    val tertiary = Color(scheme.tertiary.toInt())
+    val primaryContainer = primary.copy(alpha = if (dark) 0.26f else 0.14f)
+    val tertiaryContainer = tertiary.copy(alpha = if (dark) 0.22f else 0.12f)
     val label = if (dark) Color(0xFFF2F2F7) else Color(0xFF1C1C1E)
     val secondaryLabel = if (dark) Color(0xFF98989F) else Color(0xFF8E8E93)
     val bg = if (dark) Color(0xFF000000) else Color(0xFFF2F2F7)
@@ -35,9 +33,9 @@ fun iosColorScheme(scheme: Scheme, dark: Boolean): ColorScheme {
     return if (dark) {
         darkColorScheme(
             primary = primary, onPrimary = onPrimary,
-            primaryContainer = primary.copy(alpha = 0.22f), onPrimaryContainer = label,
+            primaryContainer = primaryContainer, onPrimaryContainer = label,
             secondary = secondaryLabel, secondaryContainer = fill, onSecondaryContainer = label,
-            tertiary = primary, tertiaryContainer = primary.copy(alpha = 0.18f),
+            tertiary = tertiary, tertiaryContainer = tertiaryContainer,
             surface = bg, surfaceVariant = fill,
             surfaceContainerLowest = bg, surfaceContainerLow = card,
             surfaceContainer = fill, surfaceContainerHigh = fill, surfaceContainerHighest = fill,
@@ -48,9 +46,9 @@ fun iosColorScheme(scheme: Scheme, dark: Boolean): ColorScheme {
     } else {
         lightColorScheme(
             primary = primary, onPrimary = onPrimary,
-            primaryContainer = primary.copy(alpha = 0.12f), onPrimaryContainer = label,
+            primaryContainer = primaryContainer, onPrimaryContainer = label,
             secondary = secondaryLabel, secondaryContainer = fill, onSecondaryContainer = label,
-            tertiary = primary, tertiaryContainer = primary.copy(alpha = 0.10f),
+            tertiary = tertiary, tertiaryContainer = tertiaryContainer,
             surface = bg, surfaceVariant = fill,
             surfaceContainerLowest = card, surfaceContainerLow = card,
             surfaceContainer = fill, surfaceContainerHigh = fill, surfaceContainerHighest = fill,
@@ -66,19 +64,30 @@ fun iosColorScheme(scheme: Scheme, dark: Boolean): ColorScheme {
  * 玻璃要显出质感，背后必须有可采样的颜色与明暗变化；纯色背景下折射几乎看不出来。
  */
 @Composable
-fun AmbientBackdrop(dark: Boolean, primary: Color, modifier: Modifier = Modifier) {
+fun AmbientBackdrop(dark: Boolean, primary: Color, modifier: Modifier = Modifier, animate: Boolean = true) {
+    val phase by androidx.compose.runtime.animateFloatAsState(
+        targetValue = if (animate) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(9000),
+            androidx.compose.animation.core.RepeatMode.Reverse
+        ),
+        label = "ambientDrift"
+    )
     Canvas(modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
-        drawRect(if (dark) Color(0xFF08080C) else Color(0xFFF2F2F7))
+        // 必须是不透明底色：glass 库录制 layerBackdrop 时透明像素会因 premultiplied alpha 变黑
+        drawRect(if (dark) Color(0xFF08080C) else Color(0xFFECECF3))
+        val d = (phase - 0.5f) * 0.06f
         val blobs = listOf(
-            Triple(Offset(w * 0.12f, h * 0.10f), w * 0.72f, primary.copy(alpha = if (dark) 0.24f else 0.20f)),
-            Triple(Offset(w * 0.92f, h * 0.28f), w * 0.68f,
-                if (dark) Color(0xFF3A2A6B).copy(alpha = 0.32f) else Color(0xFFC7DBFF).copy(alpha = 0.55f)),
-            Triple(Offset(w * 0.22f, h * 0.78f), w * 0.78f,
-                if (dark) Color(0xFF164A5A).copy(alpha = 0.30f) else Color(0xFFFFD9E8).copy(alpha = 0.45f)),
-            Triple(Offset(w * 0.88f, h * 0.92f), w * 0.62f,
-                if (dark) Color(0xFF5B3320).copy(alpha = 0.24f) else Color(0xFFFFE7B8).copy(alpha = 0.42f))
+            Triple(Offset(w * (0.12f + d), h * (0.10f - d)), w * 0.78f,
+                primary.copy(alpha = if (dark) 0.34f else 0.30f)),
+            Triple(Offset(w * (0.92f - d), h * (0.28f + d)), w * 0.72f,
+                if (dark) Color(0xFF4B3596).copy(alpha = 0.42f) else Color(0xFF9FCBFF).copy(alpha = 0.68f)),
+            Triple(Offset(w * (0.22f + d), h * (0.78f + d)), w * 0.82f,
+                if (dark) Color(0xFF14627A).copy(alpha = 0.38f) else Color(0xFFFFB8D9).copy(alpha = 0.62f)),
+            Triple(Offset(w * (0.88f - d), h * (0.92f - d)), w * 0.66f,
+                if (dark) Color(0xFF7A4626).copy(alpha = 0.32f) else Color(0xFFFFDDA0).copy(alpha = 0.58f))
         )
         blobs.forEach { (center, radius, color) ->
             drawCircle(

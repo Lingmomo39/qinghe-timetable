@@ -9,6 +9,7 @@ object MirrorPrefs {
     private const val KEY_PREFIX = "mirror_prefix"
     private const val KEY_CHECK = "last_check"
     private const val KEY_TAG = "last_tag"
+    private const val KEY_DISMISSED = "dismissed_tag"
 
     @Volatile var source: String = "gh-proxy"
     @Volatile var prefix: String = ""
@@ -36,4 +37,12 @@ object MirrorPrefs {
 
     fun lastTag(ctx: Context): String =
         ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_TAG, "") ?: ""
+
+    fun dismissedTag(ctx: Context): String =
+        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_DISMISSED, "") ?: ""
+
+    fun dismiss(ctx: Context, tag: String) {
+        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_DISMISSED, tag).apply()
+    }
 }

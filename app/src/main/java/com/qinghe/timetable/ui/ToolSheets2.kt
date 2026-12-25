@@ -5,10 +5,12 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,20 +26,33 @@ import java.util.Calendar
 @Composable
 fun BackupSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit, ctx: Context) {
     var text by remember { mutableStateOf("") }
+    val picker = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        try {
+            val content = ctx.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            text = content
+            if (actions.importBackupJson(content)) toast(ctx, "已从文件导入备份") else toast(ctx, "导入失败：格式不对")
+        } catch (_: Exception) {
+            toast(ctx, "读取文件失败")
+        }
+    }
     val json = remember(data) { actions.exportBackupJson() }
     QhSheet(onDismiss) {
         SheetTitle("备份与恢复", "换手机前导出一次，在新手机上导入")
         Text("当前 ${data.lessons.size} 节课 · ${data.todos.size} 条作业 · ${data.exams.size} 个日期",
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(10.dp))
-        TextField(json, {}, label = { Text("备份内容（可复制保存）") }, readOnly = true,
-            modifier = Modifier.fillMaxWidth().height(140.dp))
+                TextField(json, {}, label = { Text("备份内容（可复制保存）") }, readOnly = true,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 180.dp))
         Spacer(Modifier.height(8.dp))
         TextField(text, { text = it }, label = { Text("粘贴备份 JSON 导入") },
-            modifier = Modifier.fillMaxWidth().height(120.dp))
+            modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp, max = 160.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QhBtn("导入", Modifier.weight(1f)) {
                 if (actions.importBackupJson(text)) toast(ctx, "已导入") else toast(ctx, "导入失败：格式不对")
+            }
+            QhBtn("从文件导入", Modifier.weight(1f), filled = false) {
+                picker.launch(arrayOf("application/json", "text/plain", "*/*"))
             }
             QhBtn("保存备份", Modifier.weight(1f), filled = false) {
                 com.qinghe.timetable.platform.FileSaver.saveBytes(ctx, "课程表备份.json", "application/json", json.toByteArray())
@@ -51,25 +66,53 @@ fun BackupSheet(data: TimetableData, actions: TimetableActions, onDismiss: () ->
 
 @Composable
 fun ThemeSheet(actions: TimetableActions, data: TimetableData, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    val currentSeed = if (data.settings.dark) data.settings.darkSeed else data.settings.seed
+    val scheme = Monet.scheme(currentSeed, data.settings.dark)
     QhSheet(onDismiss) {
         SheetTitle("莫奈取色", "选一个种子色，整套界面会跟着变")
+        // 实时调色板预览：点色块后这里立刻变化，确认生效
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 10.dp)) {
+            listOf(
+                "主色" to scheme.primary, "浅主色" to scheme.primaryContainer,
+                "点缀" to scheme.tertiary, "表面" to scheme.surface
+            ).forEach { (label, argb) ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Surface(
+                        color = androidx.compose.ui.graphics.Color(argb.toInt()),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().height(34.dp)
+                            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                    ) {}
+                    Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 3.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Monet.PRESETS.take(4).forEach { (name, color) ->
-                ColorSwatch(name.substringAfter("·"), color) { actions.setSeed(color) }
+                ColorSwatch(name, color, selected = color.equals(currentSeed, ignoreCase = true)) {
+                    actions.setSeed(color)
+                    toast(ctx, "已切换为 $name")
+                }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Monet.PRESETS.drop(4).forEach { (name, color) ->
-                ColorSwatch(name.substringAfter("·"), color) { actions.setSeed(color) }
+                ColorSwatch(name, color, selected = color.equals(currentSeed, ignoreCase = true)) {
+                    actions.setSeed(color)
+                    toast(ctx, "已切换为 $name")
+                }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QhBtn("浅色", Modifier.weight(1f), filled = false) { actions.setDark(false) }
-            QhBtn("深色", Modifier.weight(1f)) { actions.setDark(true) }
+            QhBtn("浅色", Modifier.weight(1f), filled = !data.settings.dark) { actions.setDark(false) }
+            QhBtn("深色", Modifier.weight(1f), filled = data.settings.dark) { actions.setDark(true) }
         }
         Spacer(Modifier.height(10.dp))
         Text("玻璃效果", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Text("半透明玻璃，按键加亮边，按住时变亮", fontSize = 11.sp,
+        Text("真实折射与高光：晶莹通透，可随时降档省电", fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, bottom = 6.dp))
         QhSegmented(
             items = listOf("off" to "不透明", "glass" to "玻璃", "liquid" to "液态玻璃"),
@@ -85,32 +128,46 @@ fun ThemeSheet(actions: TimetableActions, data: TimetableData, onDismiss: () -> 
 }
 
 @Composable
-fun ColorSwatch(name: String, color: String, onClick: () -> Unit) {
+fun ColorSwatch(name: String, color: String, selected: Boolean, onClick: () -> Unit) {
+    val argb = parseHexColor(color)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(44.dp).padding(2.dp)) {
-            Surface(shape = androidx.compose.foundation.shape.CircleShape,
-                color = androidx.compose.ui.graphics.Color(parseHexColor(color)),
-                modifier = Modifier.fillMaxSize()) {}
+        Box(
+            Modifier.size(52.dp)
+                .border(
+                    width = if (selected) 2.5.dp else 0.75.dp,
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                    shape = androidx.compose.foundation.shape.CircleShape
+                )
+                .padding(3.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(androidx.compose.ui.graphics.Color(argb))
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) {
+                Text("✓", fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                    color = if (androidx.compose.ui.graphics.Color(argb).luminance() > 0.5f)
+                        androidx.compose.ui.graphics.Color(0xFF1C1C1E) else androidx.compose.ui.graphics.Color.White)
+            }
         }
-        Text(name, fontSize = 10.sp)
-        TextButton(onClick = onClick) { Text("选", fontSize = 11.sp) }
+        Text(name.substringAfter("·"), fontSize = 10.sp,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = Modifier.padding(top = 3.dp))
     }
 }
 
 @Composable
 fun DarkThemeSheet(actions: TimetableActions, data: TimetableData, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
     QhSheet(onDismiss) {
         SheetTitle("深色主题", "深色模式下的主色调")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Monet.DARK_PRESETS.forEach { (name, color) ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Surface(shape = androidx.compose.foundation.shape.CircleShape,
-                        color = androidx.compose.ui.graphics.Color(parseHexColor(color)),
-                        modifier = Modifier.size(44.dp)) {}
-                    Text(name, fontSize = 10.sp)
-                    TextButton(onClick = { actions.setDarkSeed(color); actions.setDark(true) }) {
-                        Text("选", fontSize = 11.sp)
-                    }
+                ColorSwatch(name, color, selected = color.equals(data.settings.darkSeed, ignoreCase = true)) {
+                    actions.setDarkSeed(color)
+                    actions.setDark(true)
+                    toast(ctx, "已切换为 $name")
                 }
             }
         }
@@ -121,15 +178,28 @@ fun DarkThemeSheet(actions: TimetableActions, data: TimetableData, onDismiss: ()
 
 @Composable
 fun PeriodsSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
     QhSheet(onDismiss) {
-        SheetTitle("节次设置", "可以加晚自习、改每节课的时间")
-        Column(Modifier.padding(vertical = 8.dp).heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+        SheetTitle("节次设置", "直接改名称与上课时间，可加晚自习")
+        Column(Modifier.padding(vertical = 8.dp)) {
             data.settings.periods.forEachIndexed { i, p ->
+                var label by remember(p.id) { mutableStateOf(p.label) }
+                var start by remember(p.id) { mutableStateOf(p.start) }
+                var end by remember(p.id) { mutableStateOf(p.end) }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(p.label, Modifier.width(48.dp), fontSize = 13.sp)
-                    Text("${p.start}–${p.end}", Modifier.weight(1f), fontSize = 13.sp)
+                    OutlinedTextField(label, { label = it }, singleLine = true,
+                        modifier = Modifier.weight(1f), label = { Text("名称", fontSize = 10.sp) })
+                    OutlinedTextField(start, { start = it }, singleLine = true,
+                        modifier = Modifier.width(74.dp), label = { Text("开始", fontSize = 10.sp) })
+                    OutlinedTextField(end, { end = it }, singleLine = true,
+                        modifier = Modifier.width(74.dp), label = { Text("结束", fontSize = 10.sp) })
+                    TextButton(onClick = {
+                        actions.updatePeriod(i, label.trim().ifEmpty { p.label }, start.trim(), end.trim())
+                        toast(ctx, "已保存「${p.full}」")
+                    }) { Text("存") }
                     TextButton(onClick = { actions.removePeriod(i) }) { Text("删") }
                 }
+                Spacer(Modifier.height(4.dp))
             }
         }
         QhBtn("＋ 添加一节", Modifier.fillMaxWidth(), filled = false) { actions.addPeriod() }
@@ -138,18 +208,63 @@ fun PeriodsSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -
     }
 }
 
+private val COLOR_CHOICES = listOf(
+    "#a03a16", "#d94f4f", "#e07a5f", "#b01b3c", "#9b1d63", "#6b21a8",
+    "#5530b5", "#1f4fd8", "#0b6a87", "#146b3a", "#3a6b12", "#8a4b0b",
+    "#64748b", "#3a4a6b", "#0b6e63"
+)
+
 @Composable
 fun SubjectColorsSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    var editing by remember { mutableStateOf<String?>(null) }
     QhSheet(onDismiss) {
-        SheetTitle("科目颜色", "改了之后课表卡片、统计全都跟着变")
-        Column(Modifier.padding(vertical = 8.dp).heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+        SheetTitle("科目颜色", "点色圆改色，课表卡片与统计一起变")
+        Column(Modifier.padding(vertical = 8.dp)) {
             SUBJECTS.forEach { sub ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(sub.name, Modifier.weight(1f), fontSize = 14.sp)
-                    Surface(shape = androidx.compose.foundation.shape.CircleShape,
-                        color = androidx.compose.ui.graphics.Color(parseHexColor(subjectColor(data, sub.key))),
-                        modifier = Modifier.size(28.dp)) {}
-                    TextButton(onClick = { actions.setSubjectColor(sub.key, sub.color) }) { Text("默认") }
+                val cur = subjectColor(data, sub.key)
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(sub.name, Modifier.weight(1f), fontSize = 14.sp)
+                        Box(
+                            Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(androidx.compose.ui.graphics.Color(parseHexColor(cur)))
+                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant,
+                                    androidx.compose.foundation.shape.CircleShape)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { editing = if (editing == sub.key) null else sub.key }
+                        )
+                        TextButton(onClick = { actions.setSubjectColor(sub.key, sub.color) }) { Text("默认") }
+                    }
+                    if (editing == sub.key) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            COLOR_CHOICES.forEach { hex ->
+                                Box(
+                                    Modifier.size(24.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(androidx.compose.ui.graphics.Color(parseHexColor(hex)))
+                                        .border(
+                                            if (cur.equals(hex, true)) 2.dp else 0.5.dp,
+                                            if (cur.equals(hex, true)) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.outlineVariant,
+                                            androidx.compose.foundation.shape.CircleShape
+                                        )
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) {
+                                            actions.setSubjectColor(sub.key, hex)
+                                            editing = null
+                                            toast(ctx, "已修改${sub.name}颜色")
+                                        }
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -191,7 +306,7 @@ fun GradesSheet(data: TimetableData, actions: TimetableActions, onDismiss: () ->
                 name = ""; score = ""
             }
         }
-        Column(Modifier.padding(vertical = 8.dp).heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.padding(vertical = 8.dp)) {
             data.grades.forEachIndexed { i, g ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("${subjectName(g.subject)} · ${g.name}", Modifier.weight(1f), fontSize = 13.sp)
@@ -408,7 +523,7 @@ fun ShareCodeSheet(data: TimetableData, actions: TimetableActions, onDismiss: ()
     var input by remember { mutableStateOf("") }
     QhSheet(onDismiss) {
         SheetTitle("共享课表", "把这段代码发给同学，他在下面粘贴就能得到同一张课表")
-        Text(code, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp).heightIn(max = 120.dp).verticalScroll(rememberScrollState()))
+        Text(code, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp))
         QhBtn("复制", Modifier.fillMaxWidth()) {
             val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("share-code", code))
@@ -567,7 +682,7 @@ fun AboutSheet(data: TimetableData, onDismiss: () -> Unit) {
         if (crash.isNotEmpty()) {
             Text("上次闪退记录", fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
             Text(crash.take(600), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.heightIn(max = 120.dp).verticalScroll(rememberScrollState()))
+                modifier = Modifier.padding(top = 8.dp))
         }
         Spacer(Modifier.height(12.dp))
         QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
@@ -578,11 +693,11 @@ fun AboutSheet(data: TimetableData, onDismiss: () -> Unit) {
 fun OpenSourceSheet(onDismiss: () -> Unit) {
     QhSheet(onDismiss) {
         SheetTitle("开源声明", "本应用使用的开源组件与许可")
-        Column(Modifier.padding(vertical = 10.dp).heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.padding(vertical = 10.dp)) {
             listOf(
                 "AndroidX / Jetpack Compose / Material Components" to "Apache License 2.0 · Copyright (C) The Android Open Source Project\n用途：界面框架、Compose UI、Material 组件、Activity 等基础能力\n来源：https://developer.android.com/jetpack",
                 "Kotlin 标准库 / kotlinx.coroutines" to "Apache License 2.0 · Copyright (C) JetBrains s.r.o. 及 Kotlin 贡献者\n用途：应用主要开发语言与协程并发库\n来源：https://kotlinlang.org/",
-                "AndroidLiquidGlass (Kyant Backdrop)" to "Apache License 2.0 · Copyright (C) Kyant0 及贡献者\n用途：液态玻璃材质（模糊、折射、高光等）渲染，用于底部导航\n来源：https://github.com/Kyant0/AndroidLiquidGlass",
+                "AndroidLiquidGlass (Kyant Backdrop)" to "Apache License 2.0 · Copyright (C) Kyant0 及贡献者\n用途：液态玻璃材质（模糊、折射、高光等）渲染，用于底部导航、分组卡片与弹层\n来源：https://github.com/Kyant0/AndroidLiquidGlass",
                 "Material Icons Extended (androidx.compose.material:material-icons-extended)" to "Apache License 2.0 · Copyright (C) Google LLC\n用途：Material 3 界面中的功能图标\n来源：https://github.com/google/material-design-icons"
             ).forEach { (name, desc) ->
                 Text(name, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
@@ -707,7 +822,7 @@ fun UpdateSheet(onDismiss: () -> Unit, ctx: Context) {
             if (r.body.isNotBlank()) {
                 Text("本次更新", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
                 Text(r.body.take(900), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp).heightIn(max = 150.dp).verticalScroll(rememberScrollState()))
+                    modifier = Modifier.padding(top = 6.dp))
             }
             if (phase == "need-permission") {
                 Text("需要「安装未知应用」权限。去设置里允许本应用安装后返回即可自动继续。",
@@ -807,7 +922,7 @@ fun MirrorDialog(source: String, prefix: String, onSave: (String, String) -> Uni
         onDismissRequest = onDismiss,
         title = { Text("下载镜像源", fontSize = 20.sp) },
         text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+            Column {
                 Text("加速更新包下载；直连表示直接连 GitHub", fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 sources.forEach { src ->
@@ -866,8 +981,9 @@ fun WeatherSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -
 
 @Composable
 fun RemindSheet(actions: TimetableActions, onDismiss: () -> Unit, ctx: Context) {
-    var on by remember { mutableStateOf(false) }
-    var min by remember { mutableStateOf("5") }
+    val data = actions.data
+    var on by remember { mutableStateOf(data.settings.remindOn) }
+    var min by remember { mutableStateOf(data.settings.remindMin.toString()) }
     QhSheet(onDismiss) {
         SheetTitle("上课提醒", "课前几分钟弹一条通知")
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -880,6 +996,11 @@ fun RemindSheet(actions: TimetableActions, onDismiss: () -> Unit, ctx: Context) 
             actions.setRemind(on, min.toIntOrNull() ?: 5)
             toast(ctx, "已保存")
             onDismiss()
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("发一条测试提醒", Modifier.fillMaxWidth(), filled = false) {
+            com.qinghe.timetable.reminder.TimetableReminder.test(ctx)
+            toast(ctx, "约 3 秒后弹出测试通知")
         }
     }
 }

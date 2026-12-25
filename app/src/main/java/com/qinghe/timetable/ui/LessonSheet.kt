@@ -112,7 +112,11 @@ fun LessonEditSheet(
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QhSelect("科目", SUBJECTS.map { it.key to it.name }, subject, Modifier.weight(1f)) { subject = it }
+            QhSelect("科目", SUBJECTS.map { it.key to it.name }, subject, Modifier.weight(1f)) { picked ->
+                subject = picked
+                val bound = data.teacherMap[picked]
+                if (!bound.isNullOrBlank() && teacher.isBlank()) teacher = bound
+            }
             QhSelect("周次", listOf("" to "每周", "odd" to "仅单周", "even" to "仅双周"), week, Modifier.weight(1f)) { week = it }
         }
         Spacer(Modifier.height(8.dp))

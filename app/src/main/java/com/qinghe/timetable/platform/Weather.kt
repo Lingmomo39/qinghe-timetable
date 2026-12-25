@@ -20,7 +20,29 @@ object Weather {
             }
         } catch (_: Exception) {
         }
-        return ""
+        // 回退：open-meteo 地理编码 + 实时天气
+        return try {
+            val geo = http("https://geocoding-api.open-meteo.com/v1/search?name=" +
+                java.net.URLEncoder.encode(c, "UTF-8") + "&count=1&language=zh&format=json")
+            val results = JSONObject(geo).optJSONArray("results")
+            val loc = results?.optJSONObject(0) ?: return ""
+            val lat = loc.optDouble("latitude")
+            val lon = loc.optDouble("longitude")
+            val wx = http("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code")
+            val cur = JSONObject(wx).optJSONObject("current") ?: return ""
+            val temp = cur.optDouble("temperature_2m")
+            "当前 ${weatherCode(cur.optInt("weather_code"))}　${temp.toInt()}°C"
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun weatherCode(code: Int): String = when (code) {
+        0 -> "晴"; 1, 2 -> "多云"; 3 -> "阴"
+        45, 48 -> "雾"; 51, 53, 55 -> "毛毛雨"
+        61, 63, 65 -> "雨"; 71, 73, 75 -> "雪"
+        80, 81, 82 -> "阵雨"; 95, 96, 99 -> "雷阵雨"
+        else -> "天气变化"
     }
 
     private fun http(url: String): String {

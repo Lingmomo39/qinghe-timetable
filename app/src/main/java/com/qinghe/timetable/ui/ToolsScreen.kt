@@ -44,7 +44,7 @@ val TOOLS: List<ToolEntry> = listOf(
     ToolEntry("weather", "天气", "今天穿什么、带不带伞", "查看", "☀"),
     ToolEntry("remind", "上课提醒", "课前几分钟弹通知", "学习", "⏰"),
     ToolEntry("progress", "课程进度", "每科讲到哪了", "课表", "◫"),
-    ToolEntry("template", "课表模板", "常规周 / 考试周分开存", "课表", "◧"),
+    ToolEntry("template", "班级切换", "同一入口快速切班", "课表", "▦"),
     ToolEntry("swap-log", "换课记录", "搬过的课可撤销", "课表", "↺"),
     ToolEntry("share-code", "共享课表", "生成课表码发给同学", "分享", "⌘"),
     ToolEntry("report", "成绩单", "汇总并导出", "学习", "▤"),
