@@ -55,5 +55,5 @@ tools/make-icons.js   重新生成桌面图标
 
 ## 版本
 
-- v6.0 纯原生版 · applicationId `com.qinghe.timetable`
+- v6.1 纯原生版 · applicationId `com.qinghe.timetable`
 - minSdk 23（Android 6.0+），targetSdk 34
