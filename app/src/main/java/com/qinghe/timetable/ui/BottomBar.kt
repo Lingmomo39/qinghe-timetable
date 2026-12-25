@@ -1,6 +1,7 @@
 package com.qinghe.timetable.ui
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateColorAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,6 +58,7 @@ val TABS = listOf(
 @Composable
 fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: Backdrop? = null) {
     val glass = Glass.enabled && backdrop != null
+    val density = LocalDensity.current
     val dark = MaterialTheme.colorScheme.surface == Color(0xFF000000) ||
         MaterialTheme.colorScheme.surface.luminance() < 0.25f
     val shape = RoundedCornerShape(31.dp)
@@ -95,7 +98,7 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: Backdrop? = null
                 effects = {
                     vibrancy(1.5f)
                     if (Glass.liquid) {
-                        blur(20.dp.toPx())
+                        blur(4.dp.toPx())
                         lens(
                             refractionHeight = 24.dp.toPx(),
                             refractionAmount = 24.dp.toPx(),
@@ -116,7 +119,7 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: Backdrop? = null
         // 选中指示胶囊：独立 BiliPai 光谱透镜（10dp / 14dp / 0.5 色散）
         BoxWithConstraints(Modifier.fillMaxSize().padding(4.dp)) {
             val tabW = maxWidth / TABS.size
-            tabWidthPx = tabW.toPx().coerceAtLeast(1f)
+            tabWidthPx = with(density) { tabW.toPx() }.coerceAtLeast(1f)
             val indicatorShape = RoundedCornerShape(27.dp)
             val indicatorModifier = if (glass && Glass.liquid) {
                 Modifier.drawBackdrop(
@@ -151,7 +154,7 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: Backdrop? = null
                     }
                     .then(indicatorModifier)
                     .clip(indicatorShape)
-            )
+            ) {}
         }
 
         Row(

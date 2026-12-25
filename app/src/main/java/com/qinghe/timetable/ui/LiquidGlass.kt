@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.qinghe.timetable.glass.lens
 import com.qinghe.timetable.glass.vibrancy
@@ -39,11 +40,8 @@ object Glass {
 @Composable
 fun rememberAppBackdrop(dark: Boolean): LayerBackdrop {
     val bg = if (dark) Color(0xFF08080C) else Color(0xFFECECF3)
-    val onDraw: androidx.compose.ui.graphics.drawscope.ContentDrawScope.() -> Unit = {
-        drawRect(bg)
-        drawContent()
-    }
-    return rememberLayerBackdrop(onDraw = onDraw)
+    // miuix-blur 0.9.5-rc06 自带 backgroundColor 不透明底，保证采样不会因透明像素变黑
+    return rememberLayerBackdrop(backgroundColor = bg)
 }
 
 fun Modifier.captureBackdrop(backdrop: LayerBackdrop): Modifier = this.layerBackdrop(backdrop)
@@ -58,6 +56,7 @@ fun LiquidGlassBox(
     interactive: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val density = LocalDensity.current
     val dark = MaterialTheme.colorScheme.surface == Color(0xFF000000) ||
         MaterialTheme.colorScheme.surface.luminance() < 0.25f
     val surfaceColor = if (tint != Color.Unspecified) tint
@@ -85,9 +84,13 @@ fun LiquidGlassBox(
             shape = { shape },
             effects = {
                 vibrancy(1.5f)
-                blur(20.dp.toPx())
+                blur(with(density) { 4.dp.toPx() })
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    lens(24.dp.toPx(), 24.dp.toPx(), depthEffect = true, chromaticAberration = 0.3f)
+                    lens(
+                        with(density) { 24.dp.toPx() },
+                        with(density) { 24.dp.toPx() },
+                        depthEffect = true, chromaticAberration = 0.3f
+                    )
                 }
             },
             onDrawSurface = { drawRect(surfaceColor) }
