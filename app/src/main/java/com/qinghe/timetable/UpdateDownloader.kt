@@ -67,8 +67,8 @@ object UpdateDownloader {
             var c: HttpURLConnection? = null
             var out: File? = null
             try {
-                var dir = ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-                if (dir == null) dir = ctx.filesDir
+                val extDir = ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                val dir: File = extDir ?: ctx.filesDir
                 if (!dir.exists()) dir.mkdirs()
                 out = File(dir, fileName)
                 var u = URL(url)
