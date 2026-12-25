@@ -102,7 +102,7 @@ fun BackdropEffectScope.lens(
         else -> "QhLiquidGlassLensDispersion"
     }
 
-    val sf = downscaleFactor
+    val sf = downscaleFactor.toFloat()
     val scaledW = size.width / sf
     val scaledH = size.height / sf
     val scaledPad = padding / sf

@@ -62,10 +62,8 @@ dependencies {
     implementation 'androidx.activity:activity-compose:1.10.1'
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.7'
 
-    // 沿用 BiliPai 的 miuix-blur 玻璃引擎（Apache 2.0）；0.9.5-rc06 与 AGP 8.13.2 不兼容，
-    // 取最接近的 0.9.5-rc01（API 一致）；AAR 元数据 compileSdk 37 由 CI 降级检查。
-    implementation 'top.yukonga.miuix.kmp:miuix-blur-android:0.9.5-rc01'
-    implementation 'top.yukonga.miuix.kmp:miuix-material-android:0.9.5-rc01'
+    // 沿用 BiliPai 的 miuix-blur 玻璃引擎（Apache 2.0）；0.9.2 是 Kotlin 2.2.21 可编译的最新版本
+    implementation 'top.yukonga.miuix.kmp:miuix-blur-android:0.9.2'
 
     testImplementation 'junit:junit:4.13.2'
 }
