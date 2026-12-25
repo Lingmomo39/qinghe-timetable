@@ -1,7 +1,6 @@
 package com.qinghe.timetable.ui
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateColorAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -154,7 +153,7 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: Backdrop? = null
                     }
                     .then(indicatorModifier)
                     .clip(indicatorShape)
-            ) {}
+            )
         }
 
         Row(
@@ -197,12 +196,7 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: Backdrop? = null
                     animationSpec = spring(dampingRatio = 0.45f, stiffness = 900f),
                     label = "tabScale"
                 )
-                val tint by animateColorAsState(
-                    targetValue = if (on) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    animationSpec = spring(stiffness = 600f),
-                    label = "tabTint"
-                )
+                val tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 Column(
                     Modifier
                         .weight(1f).fillMaxHeight()

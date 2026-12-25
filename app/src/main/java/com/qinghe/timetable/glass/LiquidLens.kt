@@ -54,11 +54,11 @@ private val lensEffectCaches = ThreadLocal.withInitial {
 
 private fun BackdropEffectScope.lensEffectCache(): BackdropRenderEffectCache {
     val levels = lensEffectCaches.get().getOrPut(this) { mutableMapOf() }
-    return levels.getOrPut(downscaleFactor) { BackdropRenderEffectCache(19) }
+    return levels.getOrPut(downscaleFactor.toFloat()) { BackdropRenderEffectCache(19) }
 }
 
 fun BackdropEffectScope.vibrancy(saturation: Float = 1.5f) {
-    top.yukonga.miuix.kmp.blur.colorControls(
+    colorControls(
         brightness = 0f, contrast = 1f, saturation = saturation.coerceIn(0f, 2f)
     )
 }
@@ -102,7 +102,7 @@ fun BackdropEffectScope.lens(
         else -> "QhLiquidGlassLensDispersion"
     }
 
-    val sf = downscaleFactor.toFloat()
+    val sf = downscaleFactor
     val scaledW = size.width / sf
     val scaledH = size.height / sf
     val scaledPad = padding / sf

@@ -62,8 +62,8 @@ dependencies {
     implementation 'androidx.activity:activity-compose:1.10.1'
     implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.8.7'
 
-    // 沿用 BiliPai 的 miuix-blur 玻璃引擎（Apache 2.0）；0.9.0 是 Kotlin 2.2.21 可编译的版本
-    implementation 'top.yukonga.miuix.kmp:miuix-blur-android:0.9.0'
+    // 沿用 BiliPai 的 miuix-blur 玻璃引擎（Apache 2.0）；0.9.1 是 Kotlin 2.2.21 可编译且含 blur 扩展的版本
+    implementation 'top.yukonga.miuix.kmp:miuix-blur-android:0.9.1'
 
     testImplementation 'junit:junit:4.13.2'
 }
