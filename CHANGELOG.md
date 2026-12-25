@@ -1,3 +1,8 @@
+## v5.4 · 修复工具页闪退（LazyColumn key 冲突）（2026-12-25）
+- 修复打开「工具」页整页闪退：原生工具箱列表的固定项 key（header / search / empty / 分组）与工具项 key（如 search）重复，Compose 抛出 `Key "search" was already used`
+- 为固定项加前缀（head-/group-），工具项改为 `tool-<key>`，分组标题与工具项不再冲突
+- 版本 5.4 / versionCode 33
+
 ## v5.3 · 闪退防护与崩溃记录（2026-12-25）
 - 接管 WebView 渲染进程退出：渲染进程崩溃时不再连带杀掉整个 App，改为记录原因、自动重建 WebView 并回到当前页签
 - 新增崩溃记录器：Java 层未捕获异常与渲染进程退出都会写进本机，「我的 → 关于与更新」底部可查看、复制、清除

@@ -81,7 +81,7 @@ public class UpdateDownloader {
                         c.setInstanceFollowRedirects(false);
                         c.setConnectTimeout(15000);
                         c.setReadTimeout(40000);
-                        c.setRequestProperty("User-Agent", "QingheTimetable/5.3");
+                        c.setRequestProperty("User-Agent", "QingheTimetable/5.4");
                         int code = c.getResponseCode();
                         if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                             String loc = c.getHeaderField("Location");

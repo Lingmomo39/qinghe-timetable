@@ -519,7 +519,7 @@ class MainActivity : ComponentActivity() {
             return try {
                 val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
                 c.connectTimeout = 6000; c.readTimeout = 8000
-                c.setRequestProperty("User-Agent", "QingheTimetable/5.3")
+                c.setRequestProperty("User-Agent", "QingheTimetable/5.4")
                 c.setRequestProperty("Accept", "application/json,text/plain,*/*")
                 if (c.responseCode != 200) return ""
                 val bo = java.io.ByteArrayOutputStream()

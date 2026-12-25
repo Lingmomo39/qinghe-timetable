@@ -81,14 +81,14 @@ fun ToolsScreen(pal: Pal, onPick: (String) -> Unit) {
         contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 96.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        item(key = "header") {
+        item(key = "head-header") {
             Column(Modifier.padding(bottom = 4.dp)) {
                 Text("工具箱", fontSize = 12.sp, color = pal.muted)
                 Text("${NATIVE_TOOLS.size} 个工具", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = pal.text)
                 Text("全在本机跑，不联网", fontSize = 12.sp, color = pal.muted)
             }
         }
-        item(key = "search") {
+        item(key = "head-search") {
             Surface(
                 color = pal.card,
                 shape = RoundedCornerShape(18.dp),
@@ -127,7 +127,7 @@ fun ToolsScreen(pal: Pal, onPick: (String) -> Unit) {
             }
         }
         if (list.isEmpty()) {
-            item(key = "empty") {
+            item(key = "head-empty") {
                 Text(
                     "没有找到「$query」相关的工具",
                     fontSize = 13.sp,
@@ -138,7 +138,7 @@ fun ToolsScreen(pal: Pal, onPick: (String) -> Unit) {
         }
         groupOrder.forEach { group ->
             val tools = grouped[group] ?: emptyList()
-            item(key = "g-$group") {
+            item(key = "group-$group") {
                 Text(
                     group,
                     fontSize = 13.sp,
@@ -147,7 +147,7 @@ fun ToolsScreen(pal: Pal, onPick: (String) -> Unit) {
                     modifier = Modifier.padding(top = 10.dp, bottom = 2.dp, start = 4.dp)
                 )
             }
-            items(tools, key = { it.key }) { tool ->
+            items(tools, key = { "tool-${it.key}" }) { tool ->
                 ToolRow(tool, pal, onPick)
             }
         }
