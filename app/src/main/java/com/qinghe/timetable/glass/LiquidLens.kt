@@ -58,10 +58,27 @@ private fun BackdropEffectScope.lensEffectCache(): BackdropRenderEffectCache {
 }
 
 fun BackdropEffectScope.vibrancy(saturation: Float = 1.5f) {
-    colorControls(
-        brightness = 0f, contrast = 1f, saturation = saturation.coerceIn(0f, 2f)
-    )
+    // 0.9.1 的 colorControls 用 Kotlin 2.4 元数据编译，Kotlin 2.2 无法解析；
+    // 用相同的 AGSL 饱和度着色器直接走 runtimeShaderEffect，效果一致。
+    runtimeShaderEffect(
+        key = "QhVibrancy",
+        shaderString = VIBRANCY_SHADER,
+        uniformShaderName = "content",
+    ) {
+        setFloatUniform("saturation", saturation.coerceIn(0f, 2f))
+    }
 }
+
+private const val VIBRANCY_SHADER = """
+uniform shader content;
+uniform float saturation;
+half4 main(float2 coord) {
+    half4 c = content.eval(coord);
+    half lum = dot(c.rgb, half3(0.2126, 0.7152, 0.0722));
+    c.rgb = mix(half3(lum), c.rgb, saturation);
+    return c;
+}
+"""
 
 /**
  * BiliPai / HyperIsland 同款圆角矩形光谱折射透镜（AGSL 7-tap 色散）。

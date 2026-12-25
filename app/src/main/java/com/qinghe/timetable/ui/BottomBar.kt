@@ -61,6 +61,8 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: Backdrop? = null
     val dark = MaterialTheme.colorScheme.surface == Color(0xFF000000) ||
         MaterialTheme.colorScheme.surface.luminance() < 0.25f
     val shape = RoundedCornerShape(31.dp)
+    val indicatorTint = MaterialTheme.colorScheme.primary.copy(alpha = if (dark) 0.30f else 0.22f)
+    val fallbackTint = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
 
     // 拖拽状态：按下后进入 dragging，横向拖动让指示器连续滑动，松手落到最近页签
     var dragging by remember { mutableStateOf(false) }
@@ -134,11 +136,11 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: Backdrop? = null
                         )
                     },
                     onDrawSurface = {
-                        drawRect(MaterialTheme.colorScheme.primary.copy(alpha = if (dark) 0.30f else 0.22f))
+                        drawRect(indicatorTint)
                     }
                 )
             } else {
-                Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f), indicatorShape)
+                Modifier.background(fallbackTint, indicatorShape)
             }
             Box(
                 Modifier
