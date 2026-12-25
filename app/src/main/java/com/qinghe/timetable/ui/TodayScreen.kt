@@ -99,14 +99,11 @@ fun TodayScreen(
                 }
             }
         }
-        val soonExam = remember(data.exams) {
-            val today = Calendar.getInstance()
-            data.exams.mapNotNull { e ->
-                val d = Dates.parse(e.date)
-                val days = Dates.daysBetween(today, d)
-                if (days in 0..14) e to days.toInt() else null
-            }.minByOrNull { it.second }
-        }
+        val soonExam = data.exams.mapNotNull { e ->
+            val d = Dates.parse(e.date)
+            val days = Dates.daysBetween(Calendar.getInstance(), d)
+            if (days in 0..14) e to days.toInt() else null
+        }.minByOrNull { it.second }
         if (soonExam != null) {
             val (exam, days) = soonExam
             item(key = "soon-exam") {
