@@ -26,7 +26,7 @@ import java.util.Calendar
 @Composable
 fun ToolSheet(
     key: String, data: TimetableData, state: TimetableState, actions: TimetableActions,
-    palette: QhPalette, backdrop: com.kyant.backdrop.Backdrop,
+    palette: QhPalette,
     onDismiss: () -> Unit, onNavigate: (String) -> Unit
 ) {
     val ctx = LocalContext.current

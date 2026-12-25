@@ -16,13 +16,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qinghe.timetable.data.*
-import com.kyant.backdrop.Backdrop
 
 @Composable
 fun MeScreen(
     data: TimetableData,
     state: TimetableState,
-    backdrop: Backdrop,
     onOpenTool: (String) -> Unit
 ) {
     val s = data.settings
@@ -39,7 +37,7 @@ fun MeScreen(
             }
         }
         item {
-            IosGroupCard(backdrop = backdrop) {
+            IosGroupCard {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.size(56.dp).background(
@@ -65,7 +63,7 @@ fun MeScreen(
         item { Text("外观", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 14.dp, start = 6.dp, bottom = 6.dp)) }
         item {
-            IosGroupCard(backdrop = backdrop) {
+            IosGroupCard {
                 QhTile("主题配色", "莫奈取色", "◐") { onOpenTool("theme") }
                 IosRowDivider()
                 QhTile("深色模式", if (s.dark) "深色" else "浅色", "☾") { onOpenTool("dark") }
@@ -76,7 +74,7 @@ fun MeScreen(
         item { Text("课表", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 14.dp, start = 6.dp, bottom = 6.dp)) }
         item {
-            IosGroupCard(backdrop = backdrop) {
+            IosGroupCard {
                 QhTile("个人资料", "昵称、头像、学校、班级", "✎") { onOpenTool("profile") }
                 IosRowDivider()
                 QhTile("班级切换", "多张课表分开存", "▦") { onOpenTool("profiles") }
@@ -85,7 +83,7 @@ fun MeScreen(
         item { Text("通用", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 14.dp, start = 6.dp, bottom = 6.dp)) }
         item {
-            IosGroupCard(backdrop = backdrop) {
+            IosGroupCard {
                 QhTile("检查更新", "当前 v${com.qinghe.timetable.AppInfo.VERSION}", "⇧") { onOpenTool("check-update") }
                 IosRowDivider()
                 QhTile("下载镜像源", "加速更新包下载：" + com.qinghe.timetable.platform.GithubMirror.sourceOf(
@@ -96,7 +94,7 @@ fun MeScreen(
             }
         }
         item {
-            IosGroupCard(backdrop = backdrop) {
+            IosGroupCard {
                 QhTile("关于与更新日志", "v${com.qinghe.timetable.AppInfo.VERSION}", "i") { onOpenTool("about") }
                 IosRowDivider()
                 QhTile("开源声明", "本应用使用的开源组件与许可", "©") { onOpenTool("open-source") }

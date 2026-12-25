@@ -122,11 +122,10 @@ fun LiquidGlassBox(
 
 internal fun Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
 
-/** iOS 分组卡片容器：传入 backdrop 时启用真实折射玻璃，否则半透明白底 + 亮边 */
+/** iOS 分组卡片容器：半透明白底 + 细亮边，轻盈通透；不参与 backdrop 录制避免递归崩溃 */
 @Composable
 fun IosGroupCard(
     modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -134,46 +133,15 @@ fun IosGroupCard(
         MaterialTheme.colorScheme.surface.luminance() < 0.25f
     val shape = RoundedCornerShape(20.dp)
     val cardModifier = modifier.fillMaxWidth().then(
-        if (backdrop != null && Glass.enabled) {
-            Modifier.then(
-                if (Glass.liquid && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    Modifier.drawBackdrop(
-                        backdrop = backdrop,
-                        shape = { shape },
-                        effects = {
-                            vibrancy()
-                            blur(8.dp.toPx())
-                            lens(16.dp.toPx(), 28.dp.toPx(), depthEffect = true, chromaticAberration = true)
-                        },
-                        highlight = {
-                            Highlight(
-                                width = 1.dp,
-                                alpha = 1f,
-                                style = HighlightStyle.Default(intensity = 0.75f, falloff = 0.85f)
-                            )
-                        },
-                        shadow = { Shadow(radius = 14.dp, alpha = 0.18f) },
-                        innerShadow = { InnerShadow(radius = 6.dp, alpha = 0.12f) },
-                        onDrawSurface = { drawRect(if (dark) Color.White.copy(0.07f) else Color.White.copy(0.42f)) }
-                    )
-                } else {
-                    Modifier.drawPlainBackdrop(
-                        backdrop = backdrop,
-                        shape = { shape },
-                        effects = {
-                            vibrancy()
-                            blur(12.dp.toPx())
-                        },
-                        onDrawSurface = { drawRect(if (dark) Color.White.copy(0.08f) else Color.White.copy(0.52f)) }
-                    ).border(0.75.dp, if (dark) Color.White.copy(0.18f) else Color.White.copy(0.85f), shape)
-                }
-            )
-        } else {
-            Modifier.background(
-                if (dark) Color.White.copy(0.08f) else Color.White.copy(0.80f),
-                shape
-            ).border(0.75.dp, if (dark) Color.White.copy(0.16f) else Color.White.copy(0.90f), shape)
-        }
+        Modifier.background(
+            Brush.verticalGradient(
+                listOf(
+                    if (dark) Color.White.copy(0.13f) else Color.White.copy(0.82f),
+                    if (dark) Color.White.copy(0.06f) else Color.White.copy(0.62f)
+                )
+            ),
+            shape
+        ).border(0.9.dp, if (dark) Color.White.copy(0.24f) else Color.White.copy(0.95f), shape)
     )
     Box(cardModifier.clip(shape)) {
         Column(content = content)

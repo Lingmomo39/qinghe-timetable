@@ -98,9 +98,10 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
     }
 
     MaterialTheme(colorScheme = colorScheme) {
-        // 被 layerBackdrop 录制的节点必须包含不透明底色 + 氛围光斑 + 页面内容，
-        // 底部导航才能采样到真实的彩色画面并产生模糊与折射。
-        Box(Modifier.fillMaxSize().captureBackdrop(backdrop)) {
+        // 录制节点只包含底色 + 氛围光斑 + 页面内容；
+        // 所有玻璃消费者（底部导航）必须放在这个节点之外，否则会递归录制同一 GraphicsLayer 导致崩溃。
+        Box(Modifier.fillMaxSize().background(palette.bg)) {
+            Box(Modifier.fillMaxSize().captureBackdrop(backdrop)) {
             AmbientBackdrop(s.dark, primaryColor, Modifier.fillMaxSize(), animate = s.glassMode == "liquid")
             BackgroundTint(s.dark, palette.bg)
             Box(Modifier.fillMaxSize()) {
@@ -139,8 +140,9 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                         onQuickPanel = { sheet = "periods" }, onBackup = { sheet = "backup" },
                         onPickStyle = { actions.setStyle(it) })
                     3 -> ToolsScreen(data) { sheet = it }
-                    4 -> MeScreen(data, state, backdrop, onOpenTool = { sheet = it })
+                    4 -> MeScreen(data, state, onOpenTool = { sheet = it })
                 } }
+            }
             }
             // 自动检查到新版本时的提示条（点一下打开更新弹层）
             updateNotice?.let { note ->
@@ -202,7 +204,7 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                 onCancel = { confirmClear = null })
         }
         sheet?.let { key ->
-            ToolSheet(key, data, state, actions, palette, backdrop,
+            ToolSheet(key, data, state, actions, palette,
                 onDismiss = { sheet = null },
                 onNavigate = {
                     if (it.startsWith("lesson:")) detailKey = it.removePrefix("lesson:")
