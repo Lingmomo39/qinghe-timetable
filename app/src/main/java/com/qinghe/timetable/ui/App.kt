@@ -106,62 +106,59 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
             LocalGlassAmount provides glassAmount,
             LocalGlassBackdrop provides backdrop
         ) {
-        // 录制节点只包含底色 + 氛围光斑；UI 控件作为兄弟层绘制在其上，
-        // 所有玻璃消费者从同一 backdrop 采样，且不会互相递归录制。
+        // 背景光斑单独录进 backdrop；UI 控件作为兄弟层绘制，所有玻璃消费者共享采样且互不递归。
         Box(Modifier.fillMaxSize().background(palette.bg)) {
             Box(Modifier.fillMaxSize().captureBackdrop(backdrop)) {
                 AmbientBackdrop(s.dark, primaryColor, Modifier.fillMaxSize(), animate = s.glassMode == "liquid")
                 BackgroundTint(s.dark, palette.bg)
             }
             Box(Modifier.fillMaxSize()) {
-                    if (showGlassDebug) {
-                        Text(
-                            "玻璃：${s.glassMode} · SDK ${android.os.Build.VERSION.SDK_INT} · 底栏 ${if (Glass.enabled) "开" else "关"}",
-                            fontSize = 10.sp, color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 8.dp)
-                                .semantics { contentDescription = "glass-debug" }
-                                .clickable { showGlassDebug = false }
-                        )
-                    }
-                    // 页签切换：淡入 + 横向滑动（带缓动），tab 变化时过渡
-                    AnimatedContent(
-                        targetState = tab,
-                        transitionSpec = {
-                            val dir = if (targetState > initialState) 1 else -1
-                            (fadeIn(tween(260)) + slideInHorizontally(tween(360)) { dir * it / 9 }) togetherWith
-                                (fadeOut(tween(180)) + slideOutHorizontally(tween(300)) { -dir * it / 9 })
-                        },
-                        label = "tabContent",
-                        modifier = Modifier.fillMaxSize()
-                    ) { current -> when (current) {
-                        0 -> TodayScreen(
-                            data, state,
-                            onOpenLesson = { d, p -> detailKey = "$d-$p" },
-                            onEditLesson = { d, p -> editKey = "$d-$p" },
-                            onPrevWeek = { weekOffset -= 1 },
-                            onNextWeek = { weekOffset += 1 },
-                            onSearch = { sheet = "search" },
-                            onAdd = { d -> editKey = "$d-${s.periods.firstOrNull()?.id ?: "p1"}" },
-                            onPickDay = { day = it },
-                            onOpenExam = { sheet = "exams" }
-                        )
-                        1 -> WeekScreen(
-                            data, state,
-                            onPrevWeek = { weekOffset -= 1 },
-                            onNextWeek = { weekOffset += 1 },
-                            onOpenLesson = { detailKey = it },
-                            onEditLesson = { editKey = it },
-                            onQuickPanel = { sheet = "periods" },
-                            onSetMode = { actions.setViewMode(it) }
-                        )
-                        2 -> ExportScreen(data, state, onOpenSettings = { sheet = "poster-edit" },
-                            onQuickPanel = { sheet = "periods" }, onBackup = { sheet = "backup" },
-                            onPickStyle = { actions.setStyle(it) })
-                        3 -> ToolsScreen(data) { sheet = it }
-                        4 -> MeScreen(data, state, onOpenTool = { sheet = it })
-                    } }
+                if (showGlassDebug) {
+                    Text(
+                        "玻璃：${s.glassMode} · SDK ${android.os.Build.VERSION.SDK_INT} · 底栏 ${if (Glass.enabled) "开" else "关"}",
+                        fontSize = 10.sp, color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 8.dp)
+                            .semantics { contentDescription = "glass-debug" }
+                            .clickable { showGlassDebug = false }
+                    )
                 }
-            // 自动检查到新版本时的提示条（点一下打开更新弹层）
+                AnimatedContent(
+                    targetState = tab,
+                    transitionSpec = {
+                        val dir = if (targetState > initialState) 1 else -1
+                        (fadeIn(tween(260)) + slideInHorizontally(tween(360)) { dir * it / 9 }) togetherWith
+                            (fadeOut(tween(180)) + slideOutHorizontally(tween(300)) { -dir * it / 9 })
+                    },
+                    label = "tabContent",
+                    modifier = Modifier.fillMaxSize()
+                ) { current -> when (current) {
+                    0 -> TodayScreen(
+                        data, state,
+                        onOpenLesson = { d, p -> detailKey = "$d-$p" },
+                        onEditLesson = { d, p -> editKey = "$d-$p" },
+                        onPrevWeek = { weekOffset -= 1 },
+                        onNextWeek = { weekOffset += 1 },
+                        onSearch = { sheet = "search" },
+                        onAdd = { d -> editKey = "$d-${s.periods.firstOrNull()?.id ?: "p1"}" },
+                        onPickDay = { day = it },
+                        onOpenExam = { sheet = "exams" }
+                    )
+                    1 -> WeekScreen(
+                        data, state,
+                        onPrevWeek = { weekOffset -= 1 },
+                        onNextWeek = { weekOffset += 1 },
+                        onOpenLesson = { detailKey = it },
+                        onEditLesson = { editKey = it },
+                        onQuickPanel = { sheet = "periods" },
+                        onSetMode = { actions.setViewMode(it) }
+                    )
+                    2 -> ExportScreen(data, state, onOpenSettings = { sheet = "poster-edit" },
+                        onQuickPanel = { sheet = "periods" }, onBackup = { sheet = "backup" },
+                        onPickStyle = { actions.setStyle(it) })
+                    3 -> ToolsScreen(data) { sheet = it }
+                    4 -> MeScreen(data, state, onOpenTool = { sheet = it })
+                } }
+            }
             updateNotice?.let { note ->
                 Row(
                     Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
@@ -204,7 +201,6 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                     BottomBar(tab, onTab, backdrop)
                 }
             }
-            // 左上角 48dp 透明诊断热区：点击切换玻璃状态浮标（不影响页面交互）
             Box(
                 Modifier.align(Alignment.TopStart).size(48.dp)
                     .semantics { contentDescription = "glass-debug-toggle" }
@@ -213,6 +209,8 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                         indication = null
                     ) { showGlassDebug = !showGlassDebug }
             )
+        }
+        }
 
         detailKey?.let { key ->
             LessonDetailSheet(key, data, state, onDismiss = { detailKey = null },
@@ -244,9 +242,9 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                     else sheet = it
                 })
         }
-        }
     }
 }
+
 
 /** 半透明色调，让 Atmosphere 光斑透出来参与玻璃折射，同时保留莫奈主题色倾向 */
 @Composable
