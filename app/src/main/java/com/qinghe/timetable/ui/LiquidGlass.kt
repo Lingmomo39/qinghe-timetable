@@ -210,7 +210,7 @@ fun IosGroupCard(
 ) {
     val dark = isDarkSurface()
     val shape = RoundedCornerShape(20.dp)
-    val opaque = if (dark) Color.White.copy(0.10f) else Color.White.copy(0.72f)
+    val amount = LocalGlassAmount.current
     val cardModifier = modifier.fillMaxWidth().then(
         Modifier.background(
             Brush.verticalGradient(

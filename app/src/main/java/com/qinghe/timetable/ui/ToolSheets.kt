@@ -354,7 +354,7 @@ private fun buildSpeakText(data: TimetableData, state: TimetableState): String {
 }
 
 /** 每日一句：按当天日期稳定选一句，点「换一句」可临时换下一条，支持复制 */
-private val DAILY_QUOTES = listOf(
+val DAILY_QUOTES = listOf(
     "今天多学一点，明天就少慌一点。",
     "把日子过成自己喜欢的节奏，慢一点也没关系。",
     "别急着赶路，先看清脚下的每一步。",
