@@ -161,7 +161,6 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                         4 -> MeScreen(data, state, onOpenTool = { sheet = it })
                     } }
             }
-            }
             // 自动检查到新版本时的提示条（点一下打开更新弹层）
             Box(Modifier.fillMaxSize()) {
             updateNotice?.let { note ->
@@ -246,6 +245,7 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                     if (it.startsWith("lesson:")) detailKey = it.removePrefix("lesson:")
                     else sheet = it
                 })
+        }
         }
     }
 }
