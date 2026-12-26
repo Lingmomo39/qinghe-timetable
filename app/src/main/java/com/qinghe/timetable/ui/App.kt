@@ -163,6 +163,7 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
             }
             }
             // 自动检查到新版本时的提示条（点一下打开更新弹层）
+            Box(Modifier.fillMaxSize()) {
             updateNotice?.let { note ->
                 Row(
                     Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
@@ -216,7 +217,6 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
             )
         }
 
-        }
         detailKey?.let { key ->
             LessonDetailSheet(key, data, state, onDismiss = { detailKey = null },
                 onEdit = { detailKey = null; editKey = key },
@@ -248,6 +248,7 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                 })
         }
     }
+}
 
 /** 半透明色调，让 Atmosphere 光斑透出来参与玻璃折射，同时保留莫奈主题色倾向 */
 @Composable
