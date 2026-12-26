@@ -44,6 +44,7 @@ data class Settings(
     var haptic: Boolean = true,
     var liquidGlass: Boolean = true,   // 液态玻璃效果开关（兼容旧设置）
     var glassMode: String = "liquid",  // off / glass / liquid
+    var dailyQuoteOffset: Int = 0,     // 每日一句「换一句」累计偏移，今日页与弹层共享
     var school: String = "青禾中学",
     var klass: String = "八年级 (2) 班",
     var nickname: String = "李同学",
@@ -103,6 +104,7 @@ class TimetableData {
         st.put("haptic", settings.haptic)
         st.put("liquidGlass", settings.liquidGlass)
         st.put("glassMode", settings.glassMode)
+        st.put("dailyQuoteOffset", settings.dailyQuoteOffset)
         st.put("school", settings.school)
         st.put("klass", settings.klass)
         st.put("nickname", settings.nickname)
@@ -165,6 +167,7 @@ class TimetableData {
             s.haptic = st.optBoolean("haptic", s.haptic)
             s.liquidGlass = st.optBoolean("liquidGlass", s.liquidGlass)
             s.glassMode = st.optString("glassMode", if (s.liquidGlass) "liquid" else "off")
+            s.dailyQuoteOffset = st.optInt("dailyQuoteOffset", 0)
             s.school = st.optString("school", s.school)
             s.klass = st.optString("klass", s.klass)
             s.nickname = st.optString("nickname", s.nickname)

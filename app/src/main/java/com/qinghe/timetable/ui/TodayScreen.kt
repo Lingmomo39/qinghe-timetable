@@ -130,7 +130,7 @@ fun TodayScreen(
         }
         item(key = "daily-quote") {
             val dayOfYear = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
-            val quote = DAILY_QUOTES[Math.floorMod(dayOfYear, DAILY_QUOTES.size)]
+            val quote = DAILY_QUOTES[Math.floorMod(dayOfYear + data.settings.dailyQuoteOffset, DAILY_QUOTES.size)]
             Surface(
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.38f),
                 shape = RoundedCornerShape(18.dp),
@@ -142,11 +142,19 @@ fun TodayScreen(
                 ) {
                     Text("✦", fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(10.dp))
-                    Text(
-                        quote, fontSize = 13.sp, maxLines = 2,
-                        color = MaterialTheme.colorScheme.onSurface,
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = quote,
+                        transitionSpec = {
+                            (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) +
+                                androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(240)) { it / 5 }) togetherWith
+                                (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150)) +
+                                    androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(200)) { -it / 5 })
+                        },
+                        label = "dailyQuoteCard",
                         modifier = Modifier.weight(1f)
-                    )
+                    ) { q ->
+                        Text(q, fontSize = 13.sp, maxLines = 2, color = MaterialTheme.colorScheme.onSurface)
+                    }
                     Spacer(Modifier.width(6.dp))
                     Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

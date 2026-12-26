@@ -33,7 +33,7 @@ fun ToolSheet(
 ) {
     val ctx = LocalContext.current
     when (key) {
-        "daily-quote" -> DailyQuoteSheet(onDismiss)
+        "daily-quote" -> DailyQuoteSheet(data, actions, onDismiss)
         "search" -> SearchSheet(data, state, onDismiss, onOpenLesson = { onNavigate("lesson:$it") })
         "stats" -> StatsSheet(data, onDismiss)
         "pomodoro" -> PomodoroSheet(actions, onDismiss)
@@ -390,12 +390,12 @@ val DAILY_QUOTES = listOf(
 )
 
 @Composable
-fun DailyQuoteSheet(onDismiss: () -> Unit) {
+fun DailyQuoteSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val dayOfYear = remember {
         java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
     }
-    var offset by remember { mutableIntStateOf(0) }
+    val offset = data.settings.dailyQuoteOffset
     val index = Math.floorMod(dayOfYear + offset, DAILY_QUOTES.size)
     val quote = DAILY_QUOTES[index]
     QhSheet(onDismiss) {
@@ -409,17 +409,28 @@ fun DailyQuoteSheet(onDismiss: () -> Unit) {
                 )
                 .padding(horizontal = 20.dp, vertical = 28.dp)
         ) {
-            Text(
-                "“$quote”",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Medium,
-                lineHeight = 30.sp,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            androidx.compose.animation.AnimatedContent(
+                targetState = quote,
+                transitionSpec = {
+                    (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) +
+                        androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(280)) { it / 6 }) togetherWith
+                        (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)) +
+                            androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(220)) { -it / 6 })
+                },
+                label = "dailyQuote"
+            ) { q ->
+                Text(
+                    "“$q”",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 30.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QhBtn("换一句", Modifier.weight(1f), filled = true) { offset += 1 }
+            QhBtn("换一句", Modifier.weight(1f), filled = true) { actions.nextDailyQuote() }
             QhBtn("复制", Modifier.weight(1f), filled = false) {
                 val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("每日一句", quote))

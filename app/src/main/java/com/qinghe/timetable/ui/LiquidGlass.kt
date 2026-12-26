@@ -55,7 +55,7 @@ fun rememberGlassAmount(mode: String): Float = animateFloatAsState(
         "glass" -> 0.5f
         else -> 1f
     },
-    animationSpec = spring(dampingRatio = 0.85f, stiffness = 240f, visibilityThreshold = 0.001f),
+    animationSpec = androidx.compose.animation.core.tween(520),
     label = "glassAmount"
 ).value
 
