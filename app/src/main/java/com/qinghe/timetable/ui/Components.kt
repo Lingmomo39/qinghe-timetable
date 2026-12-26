@@ -5,7 +5,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
@@ -44,16 +43,10 @@ fun QhTopBar(eyebrow: String, title: String, sub: String? = null, actions: @Comp
 @Composable
 fun QhBtn(text: String, modifier: Modifier = Modifier, filled: Boolean = true, enabled: Boolean = true, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.94f else 1f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = 800f),
-        label = "btnScale"
-    )
-    val m = modifier.graphicsLayer { scaleX = scale; scaleY = scale }
     if (filled) {
         Button(
-            onClick = onClick, enabled = enabled, modifier = m,
+            onClick = onClick, enabled = enabled,
+            modifier = modifier.pressSpring(enabled, 0.94f, interaction),
             shape = RoundedCornerShape(50),
             interactionSource = interaction,
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 11.dp),
@@ -61,7 +54,8 @@ fun QhBtn(text: String, modifier: Modifier = Modifier, filled: Boolean = true, e
         ) { Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
     } else {
         FilledTonalButton(
-            onClick = onClick, enabled = enabled, modifier = m,
+            onClick = onClick, enabled = enabled,
+            modifier = modifier.pressSpring(enabled, 0.94f, interaction),
             shape = RoundedCornerShape(50),
             interactionSource = interaction,
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 11.dp),
@@ -74,10 +68,9 @@ fun QhBtn(text: String, modifier: Modifier = Modifier, filled: Boolean = true, e
 @Composable
 fun QhTile(title: String, desc: String? = null, glyph: String? = null, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val bg = if (pressed) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent
     Row(
-        Modifier.fillMaxWidth().background(bg)
+        Modifier.fillMaxWidth()
+            .pressSpring(true, 0.97f, interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -109,14 +102,24 @@ fun IosSettingsGroup(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 fun IosRowDivider() {
     Box(Modifier.fillMaxWidth().padding(start = 58.dp).height(0.6.dp)
-        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)))
+        .background(
+            if (LocalGlassAmount.current > 0.01f)
+                Brush.horizontalGradient(
+                    listOf(Color.White.copy(0.45f), Color.White.copy(0.05f), Color.Transparent)
+                )
+            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        ))
 }
 
 /** iOS 开关行：整行可点，右侧 iOS 风格胶囊开关 */
 @Composable
 fun QhSwitchTile(title: String, desc: String? = null, checked: Boolean, onToggle: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth()
+            .pressSpring(true, 0.97f, interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onToggle)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -138,7 +141,8 @@ fun QhStatRow(items: List<Pair<String, String>>) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEach { (value, label) ->
             Column(
-                Modifier.weight(1f).background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(16.dp))
+                Modifier.weight(1f)
+                    .glassSurface(shape = RoundedCornerShape(16.dp), interactive = false)
                     .padding(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -218,11 +222,18 @@ fun QhSegmented(
         animationSpec = spring(dampingRatio = 0.7f, stiffness = 420f),
         label = "segPos"
     )
+    val amount = LocalGlassAmount.current
+    val segShape = RoundedCornerShape(50)
     Box(
         modifier
             .fillMaxWidth()
             .height(44.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.75f), RoundedCornerShape(50))
+            .glassSurface(
+                shape = segShape,
+                opaqueColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tintColor = if (isDarkSurface()) Color.White.copy(0.10f) else Color.White.copy(0.32f),
+                interactive = false
+            )
             .padding(3.dp)
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -233,17 +244,30 @@ fun QhSegmented(
                     .offset(x = itemW * pos)
                     .width(itemW)
                     .fillMaxHeight()
-                    .background(Color.White.copy(alpha = 0.95f), RoundedCornerShape(50))
+                    .then(
+                        if (amount > 0.01f && LocalGlassBackdrop.current != null) {
+                            Modifier.glassSurface(
+                                shape = segShape,
+                                opaqueColor = Color.White.copy(0.95f),
+                                tintColor = Color.White.copy(0.42f + 0.28f * amount),
+                                interactive = false
+                            )
+                        } else {
+                            Modifier.background(Color.White.copy(alpha = 0.95f), segShape)
+                        }
+                    )
                     .graphicsLayer { shadowElevation = 2.dp.toPx() }
             )
             Row(Modifier.fillMaxSize()) {
                 items.forEach { (key, label) ->
                     val on = key == selectedKey
+                    val interaction = remember { MutableInteractionSource() }
                     Box(
                         Modifier
                             .weight(1f).fillMaxHeight()
+                            .pressSpring(true, 0.94f, interaction)
                             .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
+                                interactionSource = interaction,
                                 indication = null
                             ) { onSelect(key) },
                         contentAlignment = Alignment.Center

@@ -93,6 +93,7 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
     var confirmClear by remember { mutableStateOf<String?>(null) }
     val backdrop = rememberAppBackdrop(s.dark)
     Glass.mode = s.glassMode
+    val glassAmount = rememberGlassAmount(s.glassMode)
 
     // 数据或设置变化时刷新桌面小组件与上课提醒
     LaunchedEffect(version, data) {
@@ -101,23 +102,28 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
     }
 
     MaterialTheme(colorScheme = colorScheme) {
-        // 录制节点只包含底色 + 氛围光斑 + 页面内容；
-        // 所有玻璃消费者（底部导航）必须放在这个节点之外，否则会递归录制同一 GraphicsLayer 导致崩溃。
+        CompositionLocalProvider(
+            LocalGlassAmount provides glassAmount,
+            LocalGlassBackdrop provides backdrop
+        ) {
+        // 录制节点只包含底色 + 氛围光斑；UI 控件作为兄弟层绘制在其上，
+        // 这样所有玻璃消费者都能从同一个 backdrop 采样，且不会互相递归录制。
         Box(Modifier.fillMaxSize().background(palette.bg)) {
             Box(Modifier.fillMaxSize().captureBackdrop(backdrop)) {
                 AmbientBackdrop(s.dark, primaryColor, Modifier.fillMaxSize(), animate = s.glassMode == "liquid")
                 BackgroundTint(s.dark, palette.bg)
-                Box(Modifier.fillMaxSize()) {
-                    if (showGlassDebug) {
-                        Text(
-                            "玻璃：${s.glassMode} · SDK ${android.os.Build.VERSION.SDK_INT} · 底栏 ${if (Glass.enabled) "开" else "关"}",
-                            fontSize = 10.sp, color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 8.dp)
-                                .semantics { contentDescription = "glass-debug" }
-                                .clickable { showGlassDebug = false }
-                        )
-                    }
-                    // 页签切换：淡入 + 横向滑动（带缓动），tab 变化时过渡
+            }
+            Box(Modifier.fillMaxSize()) {
+                if (showGlassDebug) {
+                    Text(
+                        "玻璃：${s.glassMode} · SDK ${android.os.Build.VERSION.SDK_INT} · 底栏 ${if (Glass.enabled) "开" else "关"}",
+                        fontSize = 10.sp, color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 8.dp)
+                            .semantics { contentDescription = "glass-debug" }
+                            .clickable { showGlassDebug = false }
+                    )
+                }
+                // 页签切换：淡入 + 横向滑动（带缓动），tab 变化时过渡
                     AnimatedContent(
                         targetState = tab,
                         transitionSpec = {
@@ -165,7 +171,11 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                     Surface(
                         color = MaterialTheme.colorScheme.primaryContainer,
                         shape = RoundedCornerShape(50),
-                        modifier = Modifier.clickable { updateNotice = null; sheet = "check-update" }
+                        modifier = Modifier.glassSurface(
+                            shape = RoundedCornerShape(50),
+                            opaqueColor = MaterialTheme.colorScheme.primaryContainer,
+                            tintColor = Color.Transparent
+                        ).clickable { updateNotice = null; sheet = "check-update" }
                     ) {
                         Text(note, Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
                             fontSize = 13.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -174,7 +184,11 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         shape = RoundedCornerShape(50),
-                        modifier = Modifier.clickable {
+                        modifier = Modifier.glassSurface(
+                            shape = RoundedCornerShape(50),
+                            opaqueColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            tintColor = Color.Transparent
+                        ).clickable {
                             val tag = com.qinghe.timetable.data.MirrorPrefs.lastTag(ctx)
                             dismissedTag = tag
                             com.qinghe.timetable.data.MirrorPrefs.dismiss(ctx, tag)
@@ -200,6 +214,7 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                         indication = null
                     ) { showGlassDebug = !showGlassDebug }
             )
+        }
         }
 
         detailKey?.let { key ->

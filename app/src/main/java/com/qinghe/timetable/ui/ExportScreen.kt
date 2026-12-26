@@ -77,7 +77,15 @@ fun ExportScreen(
             }
         }
         item {
-            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.glassSurface(
+                    shape = RoundedCornerShape(14.dp),
+                    opaqueColor = MaterialTheme.colorScheme.surfaceContainer,
+                    interactive = false
+                )
+            ) {
                 val bmp = preview
                 if (bmp != null) {
                     androidx.compose.foundation.Image(

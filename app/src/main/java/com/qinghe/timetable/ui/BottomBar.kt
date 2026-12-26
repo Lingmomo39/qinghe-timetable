@@ -56,13 +56,15 @@ val TABS = listOf(
  */
 @Composable
 fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: Backdrop? = null) {
-    val glass = Glass.enabled && backdrop != null
+    val amount = LocalGlassAmount.current
+    val glass = amount > 0.01f && backdrop != null
     val density = LocalDensity.current
     val dark = MaterialTheme.colorScheme.surface == Color(0xFF000000) ||
         MaterialTheme.colorScheme.surface.luminance() < 0.25f
     val shape = RoundedCornerShape(31.dp)
     val indicatorTint = MaterialTheme.colorScheme.primary.copy(alpha = if (dark) 0.30f else 0.22f)
     val fallbackTint = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+    val liquidPart = ((amount - 0.45f) / 0.55f).coerceIn(0f, 1f)
 
     // 拖拽状态：按下后进入 dragging，横向拖动让指示器连续滑动，松手落到最近页签
     var dragging by remember { mutableStateOf(false) }
@@ -97,19 +99,22 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: Backdrop? = null
                 backdrop = backdrop!!,
                 shape = { shape },
                 effects = {
-                    vibrancy(1.5f)
-                    if (Glass.liquid) {
-                        blur(4.dp.toPx())
+                    if (amount > 0.02f) vibrancy(1f + 0.5f * amount)
+                    if (amount > 0.02f) blur(4.dp.toPx() * amount)
+                    if (liquidPart > 0.02f) {
                         lens(
-                            refractionHeight = 24.dp.toPx(),
-                            refractionAmount = 24.dp.toPx(),
+                            refractionHeight = 24.dp.toPx() * liquidPart,
+                            refractionAmount = 24.dp.toPx() * liquidPart,
                             depthEffect = true,
-                            chromaticAberration = 0.3f
+                            chromaticAberration = 0.3f * liquidPart
                         )
                     }
                 },
                 onDrawSurface = {
-                    drawRect(if (dark) Color.White.copy(0.12f) else Color.White.copy(0.40f))
+                    val solid = 1f - amount
+                    if (solid > 0.01f) drawRect(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = solid))
+                    val tint = if (dark) Color.White.copy(0.12f) else Color.White.copy(0.40f)
+                    drawRect(tint.copy(alpha = tint.alpha * amount))
                 }
             )
         } else {
@@ -122,25 +127,25 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: Backdrop? = null
             val tabW = maxWidth / TABS.size
             tabWidthPx = with(density) { tabW.toPx() }.coerceAtLeast(1f)
             val indicatorShape = RoundedCornerShape(27.dp)
-            val indicatorModifier = if (glass && Glass.liquid) {
+            val indicatorModifier = if (glass && liquidPart > 0.02f) {
                 Modifier.drawBackdrop(
                     backdrop = backdrop!!,
                     shape = { indicatorShape },
                     effects = {
-                        vibrancy(1.5f)
+                        vibrancy(1f + 0.5f * amount)
                         lens(
-                            refractionHeight = 10.dp.toPx(),
-                            refractionAmount = 14.dp.toPx(),
+                            refractionHeight = 10.dp.toPx() * liquidPart,
+                            refractionAmount = 14.dp.toPx() * liquidPart,
                             depthEffect = true,
-                            chromaticAberration = 0.5f
+                            chromaticAberration = 0.5f * liquidPart
                         )
                     },
                     onDrawSurface = {
-                        drawRect(indicatorTint)
+                        drawRect(indicatorTint.copy(alpha = indicatorTint.alpha * liquidPart))
                     }
                 )
             } else {
-                Modifier.background(fallbackTint, indicatorShape)
+                Modifier.background(fallbackTint.copy(alpha = fallbackTint.alpha * amount.coerceAtLeast(0.5f)), indicatorShape)
             }
             Box(
                 Modifier

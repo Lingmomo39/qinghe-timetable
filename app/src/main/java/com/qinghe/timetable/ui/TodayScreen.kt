@@ -2,8 +2,7 @@ package com.qinghe.timetable.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -65,24 +64,25 @@ fun TodayScreen(
                 Modifier.fillMaxWidth().background(
                     MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f),
                     RoundedCornerShape(22.dp)
-                ).padding(4.dp),
+                ).glassSurface(shape = RoundedCornerShape(22.dp), interactive = false).padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 for (d in 1..5) {
                     val on = d == day
                     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    val pressed by interaction.collectIsPressedAsState()
-                    val scale by androidx.compose.animation.core.animateFloatAsState(
-                        targetValue = if (pressed) 0.92f else 1f,
-                        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 900f),
-                        label = "dayChipScale"
-                    )
                     Surface(
                         color = if (on) Color.White.copy(alpha = 0.95f) else Color.Transparent,
                         shape = RoundedCornerShape(18.dp),
                         shadowElevation = if (on) 2.dp else 0.dp,
                         modifier = Modifier.weight(1f)
-                            .graphicsLayer { scaleX = scale; scaleY = scale }
+                            .then(
+                                if (on) Modifier.glassSurface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    opaqueColor = Color.White.copy(0.95f),
+                                    tintColor = Color.White.copy(0.45f),
+                                    interactionSource = interaction
+                                ) else Modifier.pressSpring(true, 0.92f, interaction)
+                            )
                             .clickable(interactionSource = interaction, indication = null) { onPickDay(d) }
                     ) {
                         Column(
@@ -110,7 +110,12 @@ fun TodayScreen(
                 Surface(
                     color = MaterialTheme.colorScheme.primaryContainer,
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenExam)
+                    modifier = Modifier.fillMaxWidth()
+                        .glassSurface(
+                            shape = RoundedCornerShape(14.dp),
+                            opaqueColor = MaterialTheme.colorScheme.primaryContainer,
+                            tintColor = Color.Transparent
+                        ).clickable(onClick = onOpenExam)
                 ) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("⚑ ${exam.name}", Modifier.weight(1f), fontSize = 13.sp,
@@ -134,14 +139,23 @@ fun TodayScreen(
                         (if (doing) "正在上" else "下一节") + " · " + np.full + " · " +
                             (if (nl != null) subjectName(nl.subject) else "空课") +
                             (if (nl != null && nl.room.isNotEmpty()) " · ${nl.room}" else "") + extra,
-                        modifier = Modifier.padding(12.dp), fontSize = 13.sp
+                        modifier = Modifier.padding(12.dp).glassSurface(
+                            shape = RoundedCornerShape(14.dp),
+                            opaqueColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            tintColor = Color.Transparent, interactive = false
+                        ), fontSize = 13.sp
                     )
                 }
             }
         } else if (real && state.todayDay > 5) {
             item {
                 Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(14.dp)) {
-                    Text("周末愉快 · 今天没有课，可以看看下周安排", Modifier.padding(12.dp), fontSize = 13.sp)
+                    Text("周末愉快 · 今天没有课，可以看看下周安排",
+                        Modifier.padding(12.dp).glassSurface(
+                            shape = RoundedCornerShape(14.dp),
+                            opaqueColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            tintColor = Color.Transparent, interactive = false
+                        ), fontSize = 13.sp)
                 }
             }
         }
@@ -162,7 +176,12 @@ fun TodayScreen(
                     color = if (now || next) Color.White.copy(alpha = 0.90f)
                             else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f),
                     shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).glassSurface(
+                        shape = RoundedCornerShape(20.dp),
+                        opaqueColor = if (now || next) Color.White.copy(alpha = 0.90f)
+                            else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f),
+                        interactive = false
+                    )
                 ) {
                     Row(
                         Modifier.padding(14.dp, 12.dp),

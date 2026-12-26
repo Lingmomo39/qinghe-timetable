@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -105,10 +106,14 @@ fun WeekScreen(
                         val isNow = today == c && nowIdx == pi
                         Box(
                             Modifier.weight(1f).padding(2.dp).height(52.dp)
-                                .background(
-                                    if (l != null && shown) Color(parseHexColor(subjectColor(data, l.subject))).copy(alpha = .16f)
+                                .glassSurface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    opaqueColor = if (l != null && shown)
+                                        Color(parseHexColor(subjectColor(data, l.subject))).copy(alpha = .16f)
                                     else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .85f),
-                                    RoundedCornerShape(14.dp)
+                                    tintColor = if (l != null && shown)
+                                        Color(parseHexColor(subjectColor(data, l.subject))).copy(alpha = .08f)
+                                    else Color.White.copy(alpha = 0.24f)
                                 )
                                 .then(if (isNow) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp)) else Modifier)
                                 .clickable {
