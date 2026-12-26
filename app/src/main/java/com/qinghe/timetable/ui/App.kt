@@ -183,7 +183,11 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         shape = RoundedCornerShape(50),
-                        modifier = Modifier.clickable {
+                        modifier = Modifier.glassSurface(
+                            shape = RoundedCornerShape(50),
+                            opaqueColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            tintColor = Color.Transparent
+                        ).clickable {
                             val tag = com.qinghe.timetable.data.MirrorPrefs.lastTag(ctx)
                             dismissedTag = tag
                             com.qinghe.timetable.data.MirrorPrefs.dismiss(ctx, tag)
@@ -209,7 +213,6 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                         indication = null
                     ) { showGlassDebug = !showGlassDebug }
             )
-        }
 
         detailKey?.let { key ->
             LessonDetailSheet(key, data, state, onDismiss = { detailKey = null },
@@ -241,8 +244,10 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                     else sheet = it
                 })
         }
+        }
     }
 }
+
 /** 半透明色调，让 Atmosphere 光斑透出来参与玻璃折射，同时保留莫奈主题色倾向 */
 @Composable
 private fun BackgroundTint(dark: Boolean, tint: Color) {
