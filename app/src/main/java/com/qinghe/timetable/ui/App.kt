@@ -241,9 +241,8 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                     else sheet = it
                 })
         }
-        }
     }
-
+}
 /** 半透明色调，让 Atmosphere 光斑透出来参与玻璃折射，同时保留莫奈主题色倾向 */
 @Composable
 private fun BackgroundTint(dark: Boolean, tint: Color) {
