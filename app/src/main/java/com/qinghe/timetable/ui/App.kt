@@ -107,7 +107,7 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
             LocalGlassBackdrop provides backdrop
         ) {
         // 录制节点只包含底色 + 氛围光斑；UI 控件作为兄弟层绘制在其上，
-        // 这样所有玻璃消费者都能从同一个 backdrop 采样，且不会互相递归录制。
+        // 所有玻璃消费者从同一 backdrop 采样，且不会互相递归录制。
         Box(Modifier.fillMaxSize().background(palette.bg)) {
             Box(Modifier.fillMaxSize().captureBackdrop(backdrop)) {
                 AmbientBackdrop(s.dark, primaryColor, Modifier.fillMaxSize(), animate = s.glassMode == "liquid")
@@ -247,6 +247,8 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                 })
         }
     }
+    }
+
 /** 半透明色调，让 Atmosphere 光斑透出来参与玻璃折射，同时保留莫奈主题色倾向 */
 @Composable
 private fun BackgroundTint(dark: Boolean, tint: Color) {
