@@ -30,7 +30,8 @@ fun TodayScreen(
     onSearch: () -> Unit,
     onAdd: (Int) -> Unit,
     onPickDay: (Int) -> Unit,
-    onOpenExam: () -> Unit = {}
+    onOpenExam: () -> Unit = {},
+    onOpenDailyQuote: () -> Unit = {}
 ) {
     val nowMin = rememberNowMinutes()
     val periods = data.settings.periods
@@ -127,6 +128,30 @@ fun TodayScreen(
                 }
             }
         }
+        item(key = "daily-quote") {
+            val dayOfYear = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
+            val quote = DAILY_QUOTES[Math.floorMod(dayOfYear, DAILY_QUOTES.size)]
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.38f),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenDailyQuote)
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("✦", fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        quote, fontSize = 13.sp, maxLines = 2,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
         if (real && nextIdx >= 0) {
             val np = periods[nextIdx]
             val nl = state.visible(data.lessons["$day-${np.id}"])?.let { data.lessons["$day-${np.id}"] }
@@ -139,11 +164,7 @@ fun TodayScreen(
                         (if (doing) "正在上" else "下一节") + " · " + np.full + " · " +
                             (if (nl != null) subjectName(nl.subject) else "空课") +
                             (if (nl != null && nl.room.isNotEmpty()) " · ${nl.room}" else "") + extra,
-                        modifier = Modifier.padding(12.dp).glassSurface(
-                            shape = RoundedCornerShape(14.dp),
-                            opaqueColor = MaterialTheme.colorScheme.tertiaryContainer,
-                            tintColor = Color.Transparent, interactive = false
-                        ), fontSize = 13.sp
+                        modifier = Modifier.padding(12.dp), fontSize = 13.sp
                     )
                 }
             }
@@ -151,11 +172,7 @@ fun TodayScreen(
             item {
                 Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(14.dp)) {
                     Text("周末愉快 · 今天没有课，可以看看下周安排",
-                        Modifier.padding(12.dp).glassSurface(
-                            shape = RoundedCornerShape(14.dp),
-                            opaqueColor = MaterialTheme.colorScheme.tertiaryContainer,
-                            tintColor = Color.Transparent, interactive = false
-                        ), fontSize = 13.sp)
+                        Modifier.padding(12.dp), fontSize = 13.sp)
                 }
             }
         }

@@ -19,6 +19,7 @@ import com.qinghe.timetable.data.TimetableData
 data class ToolEntry(val key: String, val title: String, val desc: String, val group: String, val glyph: String)
 
 val TOOLS: List<ToolEntry> = listOf(
+    ToolEntry("daily-quote", "每日一句", "今天的一句话，换一句看看", "查看", "✦"),
     ToolEntry("search", "课程搜索", "按科目、老师、教室找课", "查找", "⌕"),
     ToolEntry("stats", "课时统计", "各科每周课时分布", "查看", "▥"),
     ToolEntry("pomodoro", "专注计时", "25 分钟番茄钟", "学习", "◔"),

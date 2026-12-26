@@ -110,10 +110,12 @@ fun Modifier.glassSurface(
     interactive: Boolean = true,
     pressedScale: Float = 0.95f,
     rimWidth: Dp = 0.85.dp,
-    interactionSource: MutableInteractionSource? = null
+    interactionSource: MutableInteractionSource? = null,
+    /** 是否使用真实 backdrop 折射。列表行/卡片默认关闭以免一屏几十次采样导致卡顿 */
+    backdrop: Boolean = false
 ): Modifier {
     val amount = LocalGlassAmount.current
-    val backdrop = LocalGlassBackdrop.current
+    val layerBackdrop = LocalGlassBackdrop.current
     val density = LocalDensity.current
     val dark = isDarkSurface()
     val src = interactionSource ?: remember { MutableInteractionSource() }
@@ -128,12 +130,32 @@ fun Modifier.glassSurface(
     val rim = if (dark) Color.White.copy(0.34f) else Color.White.copy(0.90f)
     val liquidPart = ((amount - 0.45f) / 0.55f).coerceIn(0f, 1f)
 
-    val surface = if (amount <= 0.01f || backdrop == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-        Modifier.background(opaque, shape)
+    val useRealBackdrop = backdrop && amount > 0.01f && layerBackdrop != null &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val surface = if (!useRealBackdrop) {
+        // 轻量毛玻璃：不录制 backdrop，用渐变 + 亮边随玻璃强度连续过渡，保证列表滑动流畅
+        Modifier
+            .background(
+                if (amount <= 0.01f) opaque
+                else opaque.copy(alpha = (1f - amount * 0.30f).coerceIn(0.45f, 1f)),
+                shape
+            )
+            .then(
+                if (amount > 0.01f) Modifier.background(
+                    Brush.verticalGradient(
+                        listOf(
+                            tint.copy(alpha = (tint.alpha * 1.2f * amount).coerceIn(0f, 1f)),
+                            Color.Transparent
+                        )
+                    ),
+                    shape
+                ) else Modifier
+            )
+            .border(rimWidth * amount, rim.copy(alpha = rim.alpha * amount), shape)
     } else {
         Modifier
             .drawBackdrop(
-                backdrop = backdrop,
+                backdrop = layerBackdrop!!,
                 shape = { shape },
                 effects = {
                     if (amount > 0.02f) vibrancy(1f + 0.5f * amount)
@@ -172,7 +194,7 @@ fun LiquidGlassBox(
     val surfaceColor = if (tint != Color.Unspecified) tint
     else if (dark) Color.White.copy(0.08f) else Color.White.copy(0.22f)
     val baseModifier = modifier.glassSurface(
-        shape = shape, tintColor = surfaceColor, interactive = interactive
+        shape = shape, tintColor = surfaceColor, interactive = interactive, backdrop = true
     )
     Box(baseModifier, contentAlignment = Alignment.Center, content = content)
 }
@@ -188,20 +210,18 @@ fun IosGroupCard(
 ) {
     val dark = isDarkSurface()
     val shape = RoundedCornerShape(20.dp)
-    val amount = LocalGlassAmount.current
     val opaque = if (dark) Color.White.copy(0.10f) else Color.White.copy(0.72f)
-    val cardModifier = modifier.fillMaxWidth()
-        .glassSurface(
-            shape = shape,
-            opaqueColor = opaque,
-            tintColor = if (dark) Color.White.copy(0.06f) else Color.White.copy(0.14f),
-            interactive = false
-        )
-        .then(
-            if (amount <= 0.01f) Modifier.border(
-                0.9.dp, if (dark) Color.White.copy(0.24f) else Color.White.copy(0.95f), shape
-            ) else Modifier
-        )
+    val cardModifier = modifier.fillMaxWidth().then(
+        Modifier.background(
+            Brush.verticalGradient(
+                listOf(
+                    if (dark) Color.White.copy(0.13f + 0.03f * amount) else Color.White.copy(0.82f - 0.15f * amount),
+                    if (dark) Color.White.copy(0.06f) else Color.White.copy(0.62f - 0.20f * amount)
+                )
+            ),
+            shape
+        ).border(0.9.dp, if (dark) Color.White.copy(0.24f + 0.10f * amount) else Color.White.copy(0.95f), shape)
+    )
     Box(cardModifier.clip(shape)) {
         Column(content = content)
     }

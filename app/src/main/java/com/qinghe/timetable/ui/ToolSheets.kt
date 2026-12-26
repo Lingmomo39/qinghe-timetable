@@ -6,6 +6,8 @@ import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -31,6 +33,7 @@ fun ToolSheet(
 ) {
     val ctx = LocalContext.current
     when (key) {
+        "daily-quote" -> DailyQuoteSheet(onDismiss)
         "search" -> SearchSheet(data, state, onDismiss, onOpenLesson = { onNavigate("lesson:$it") })
         "stats" -> StatsSheet(data, onDismiss)
         "pomodoro" -> PomodoroSheet(actions, onDismiss)
@@ -348,4 +351,82 @@ private fun buildSpeakText(data: TimetableData, state: TimetableState): String {
     }
     if (count == 0) sb.append("今天没有课。")
     return sb.toString()
+}
+
+/** 每日一句：按当天日期稳定选一句，点「换一句」可临时换下一条，支持复制 */
+private val DAILY_QUOTES = listOf(
+    "今天多学一点，明天就少慌一点。",
+    "把日子过成自己喜欢的节奏，慢一点也没关系。",
+    "别急着赶路，先看清脚下的每一步。",
+    "专注当下这一节课，就是最好的规划。",
+    "休息不是偷懒，是为了走更远。",
+    "风起时，正好把风筝放高一点。",
+    "你写的每一道题，都在悄悄铺路。",
+    "允许自己偶尔慢下来，但别停下。",
+    "把小目标做完，大目标自然就近了。",
+    "阳光会照进认真生活的每一个角落。",
+    "心静一点，题就顺一点。",
+    "不必和别人比，和昨天的自己比就好。",
+    "今天的坚持，会在某天替你说话。",
+    "书页翻过去，底气留下来。",
+    "把复杂的事拆小，一步一步来。",
+    "生活不只有课表，还有课间的风和晚霞。",
+    "认真听一节课，比焦虑一整天有用。",
+    "做得到的事，今天先做完。",
+    "每一次提笔，都是向前的一小步。",
+    "慢慢来，比较快。",
+    "给自己一点掌声，哪怕只是按时起床。",
+    "焦虑源于想太多，踏实来自做一点。",
+    "保持好奇，日子每天都有新解法。",
+    "把今天过好，就是对未来最好的交代。",
+    "不用完美，完成就很棒。",
+    "累了就歇会儿，歇完继续走。",
+    "真正的进步，常常安静得不声不响。",
+    "和目标之间，只差一个开始。",
+    "好好吃饭，好好上课，好好长大。",
+    "愿你合上书本时，心里是踏实的。",
+    "不必光芒万丈，但始终温暖有光。",
+    "把注意力放回自己，世界会清爽很多。"
+)
+
+@Composable
+fun DailyQuoteSheet(onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    val dayOfYear = remember {
+        java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
+    }
+    var offset by remember { mutableIntStateOf(0) }
+    val index = Math.floorMod(dayOfYear + offset, DAILY_QUOTES.size)
+    val quote = DAILY_QUOTES[index]
+    QhSheet(onDismiss) {
+        SheetTitle("每日一句", "按日期更新，也可以手动换一句")
+        Spacer(Modifier.height(14.dp))
+        Box(
+            Modifier.fillMaxWidth()
+                .background(
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    RoundedCornerShape(20.dp)
+                )
+                .padding(horizontal = 20.dp, vertical = 28.dp)
+        ) {
+            Text(
+                "“$quote”",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Medium,
+                lineHeight = 30.sp,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QhBtn("换一句", Modifier.weight(1f), filled = true) { offset += 1 }
+            QhBtn("复制", Modifier.weight(1f), filled = false) {
+                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("每日一句", quote))
+                toast(ctx, "已复制")
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        QhBtn("完成", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
 }

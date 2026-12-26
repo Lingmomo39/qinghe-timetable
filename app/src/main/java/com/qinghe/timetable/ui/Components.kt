@@ -248,7 +248,7 @@ fun QhSegmented(
                     .width(itemW)
                     .fillMaxHeight()
                     .then(
-                        if (amount > 0.01f && LocalGlassBackdrop.current != null) {
+                        if (amount > 0.01f) {
                             Modifier.glassSurface(
                                 shape = segShape,
                                 opaqueColor = Color.White.copy(0.95f),

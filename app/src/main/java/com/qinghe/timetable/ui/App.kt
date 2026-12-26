@@ -109,7 +109,7 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
         // 背景光斑单独录进 backdrop；UI 控件作为兄弟层绘制，所有玻璃消费者共享采样且互不递归。
         Box(Modifier.fillMaxSize().background(palette.bg)) {
             Box(Modifier.fillMaxSize().captureBackdrop(backdrop)) {
-                AmbientBackdrop(s.dark, primaryColor, Modifier.fillMaxSize(), animate = s.glassMode == "liquid")
+                AmbientBackdrop(s.dark, primaryColor, Modifier.fillMaxSize(), animate = false)
                 BackgroundTint(s.dark, palette.bg)
             }
             Box(Modifier.fillMaxSize()) {
@@ -141,7 +141,8 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                         onSearch = { sheet = "search" },
                         onAdd = { d -> editKey = "$d-${s.periods.firstOrNull()?.id ?: "p1"}" },
                         onPickDay = { day = it },
-                        onOpenExam = { sheet = "exams" }
+                        onOpenExam = { sheet = "exams" },
+                        onOpenDailyQuote = { sheet = "daily-quote" }
                     )
                     1 -> WeekScreen(
                         data, state,
