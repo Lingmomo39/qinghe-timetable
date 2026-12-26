@@ -62,6 +62,7 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: Backdrop? = null
     val dark = MaterialTheme.colorScheme.surface == Color(0xFF000000) ||
         MaterialTheme.colorScheme.surface.luminance() < 0.25f
     val shape = RoundedCornerShape(31.dp)
+    val opaqueShell = MaterialTheme.colorScheme.surfaceContainerLow
     val indicatorTint = MaterialTheme.colorScheme.primary.copy(alpha = if (dark) 0.30f else 0.22f)
     val fallbackTint = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
     val liquidPart = ((amount - 0.45f) / 0.55f).coerceIn(0f, 1f)
@@ -112,7 +113,7 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: Backdrop? = null
                 },
                 onDrawSurface = {
                     val solid = 1f - amount
-                    if (solid > 0.01f) drawRect(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = solid))
+                    if (solid > 0.01f) drawRect(opaqueShell.copy(alpha = solid))
                     val tint = if (dark) Color.White.copy(0.12f) else Color.White.copy(0.40f)
                     drawRect(tint.copy(alpha = tint.alpha * amount))
                 }

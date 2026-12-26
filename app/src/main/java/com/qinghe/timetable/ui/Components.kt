@@ -101,14 +101,17 @@ fun IosSettingsGroup(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 fun IosRowDivider() {
-    Box(Modifier.fillMaxWidth().padding(start = 58.dp).height(0.6.dp)
-        .background(
-            if (LocalGlassAmount.current > 0.01f)
+    val glassDivider = LocalGlassAmount.current > 0.01f
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    Box(
+        Modifier.fillMaxWidth().padding(start = 58.dp).height(0.6.dp).then(
+            if (glassDivider) Modifier.background(
                 Brush.horizontalGradient(
                     listOf(Color.White.copy(0.45f), Color.White.copy(0.05f), Color.Transparent)
                 )
-            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-        ))
+            ) else Modifier.background(dividerColor)
+        )
+    )
 }
 
 /** iOS 开关行：整行可点，右侧 iOS 风格胶囊开关 */
