@@ -114,16 +114,16 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                 BackgroundTint(s.dark, palette.bg)
             }
             Box(Modifier.fillMaxSize()) {
-                if (showGlassDebug) {
-                    Text(
-                        "玻璃：${s.glassMode} · SDK ${android.os.Build.VERSION.SDK_INT} · 底栏 ${if (Glass.enabled) "开" else "关"}",
-                        fontSize = 10.sp, color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 8.dp)
-                            .semantics { contentDescription = "glass-debug" }
-                            .clickable { showGlassDebug = false }
-                    )
-                }
-                // 页签切换：淡入 + 横向滑动（带缓动），tab 变化时过渡
+                    if (showGlassDebug) {
+                        Text(
+                            "玻璃：${s.glassMode} · SDK ${android.os.Build.VERSION.SDK_INT} · 底栏 ${if (Glass.enabled) "开" else "关"}",
+                            fontSize = 10.sp, color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 8.dp)
+                                .semantics { contentDescription = "glass-debug" }
+                                .clickable { showGlassDebug = false }
+                        )
+                    }
+                    // 页签切换：淡入 + 横向滑动（带缓动），tab 变化时过渡
                     AnimatedContent(
                         targetState = tab,
                         transitionSpec = {
@@ -216,6 +216,7 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
             )
         }
 
+        }
         detailKey?.let { key ->
             LessonDetailSheet(key, data, state, onDismiss = { detailKey = null },
                 onEdit = { detailKey = null; editKey = key },
@@ -246,7 +247,6 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                     else sheet = it
                 })
         }
-    }
     }
 
 /** 半透明色调，让 Atmosphere 光斑透出来参与玻璃折射，同时保留莫奈主题色倾向 */
