@@ -413,7 +413,7 @@ fun DailyQuoteSheet(data: TimetableData, actions: TimetableActions, onDismiss: (
                 targetState = quote,
                 transitionSpec = {
                     (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) +
-                        androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(280)) { it / 6 }) togetherWith
+                        androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(280)) { it / 6 }) androidx.compose.animation.togetherWith
                         (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)) +
                             androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(220)) { -it / 6 })
                 },
