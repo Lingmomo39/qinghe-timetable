@@ -161,8 +161,6 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                         4 -> MeScreen(data, state, onOpenTool = { sheet = it })
                     } }
                 }
-            }
-        Box(Modifier.fillMaxSize()) {
             // 自动检查到新版本时的提示条（点一下打开更新弹层）
             updateNotice?.let { note ->
                 Row(
@@ -185,11 +183,7 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         shape = RoundedCornerShape(50),
-                        modifier = Modifier.glassSurface(
-                            shape = RoundedCornerShape(50),
-                            opaqueColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            tintColor = Color.Transparent
-                        ).clickable {
+                        modifier = Modifier.clickable {
                             val tag = com.qinghe.timetable.data.MirrorPrefs.lastTag(ctx)
                             dismissedTag = tag
                             com.qinghe.timetable.data.MirrorPrefs.dismiss(ctx, tag)
@@ -247,8 +241,8 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                     else sheet = it
                 })
         }
+        }
     }
-}
 
 /** 半透明色调，让 Atmosphere 光斑透出来参与玻璃折射，同时保留莫奈主题色倾向 */
 @Composable
