@@ -1,5 +1,7 @@
 package com.qinghe.timetable.ui
 
+import androidx.compose.animation.togetherWith
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -146,7 +148,7 @@ fun TodayScreen(
                         targetState = quote,
                         transitionSpec = {
                             (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) +
-                                androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(240)) { it / 5 }) androidx.compose.animation.togetherWith
+                                androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(240)) { it / 5 }) togetherWith
                                 (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150)) +
                                     androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(200)) { -it / 5 })
                         },
