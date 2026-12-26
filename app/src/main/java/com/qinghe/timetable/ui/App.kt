@@ -160,9 +160,10 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                         3 -> ToolsScreen(data) { sheet = it }
                         4 -> MeScreen(data, state, onOpenTool = { sheet = it })
                     } }
+                }
             }
+        Box(Modifier.fillMaxSize()) {
             // 自动检查到新版本时的提示条（点一下打开更新弹层）
-            Box(Modifier.fillMaxSize()) {
             updateNotice?.let { note ->
                 Row(
                     Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
@@ -245,7 +246,6 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                     if (it.startsWith("lesson:")) detailKey = it.removePrefix("lesson:")
                     else sheet = it
                 })
-        }
         }
     }
 }
