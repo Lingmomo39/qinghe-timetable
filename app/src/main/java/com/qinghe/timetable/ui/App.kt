@@ -112,7 +112,7 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                 AmbientBackdrop(s.dark, primaryColor, Modifier.fillMaxSize(), animate = false)
                 BackgroundTint(s.dark, palette.bg)
             }
-            Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().statusBarsPadding()) {
                 if (showGlassDebug) {
                     Text(
                         "玻璃：${s.glassMode} · SDK ${android.os.Build.VERSION.SDK_INT} · 底栏 ${if (Glass.enabled) "开" else "关"}",
@@ -162,7 +162,7 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
             }
             updateNotice?.let { note ->
                 Row(
-                    Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
+                    Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
@@ -203,7 +203,7 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                 }
             }
             Box(
-                Modifier.align(Alignment.TopStart).size(48.dp)
+                Modifier.align(Alignment.TopStart).statusBarsPadding().size(48.dp)
                     .semantics { contentDescription = "glass-debug-toggle" }
                     .clickable(
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },

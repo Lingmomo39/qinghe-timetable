@@ -75,7 +75,7 @@ fun ToolsScreen(data: TimetableData, onPick: (String) -> Unit) {
             Column {
                 Text("工具箱", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("${TOOLS.size} 个工具", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                Text("全在本机跑，不联网", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("除天气和检查更新外不联网", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item(key = "tools-search") {
