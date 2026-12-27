@@ -19,8 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qinghe.timetable.data.*
@@ -53,8 +55,14 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
     // 启动时定位到今天的星期与本周
     LaunchedEffect(Unit) {
         val st = TimetableState(s)
-        day = st.todayDay.takeIf { it in 1..5 } ?: 1
-        weekOffset = st.todayOffset()
+        if (st.todayDay in 1..5) {
+            day = st.todayDay
+            weekOffset = st.todayOffset()
+        } else {
+            // 周末默认看下周一，而不是已经过去的周一
+            day = 1
+            weekOffset = st.todayOffset() + 1
+        }
     }
     val state = remember(s, day, weekOffset, version) { TimetableState(s, day, weekOffset) }
 
@@ -101,7 +109,11 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
         TimetableReminder.reschedule(ctx, data)
     }
 
+    val baseDensity = LocalDensity.current
+    val fontDensity = if (s.regularFont) Density(baseDensity.density, 1f) else baseDensity
+
     MaterialTheme(colorScheme = colorScheme) {
+        CompositionLocalProvider(LocalDensity provides fontDensity) {
         CompositionLocalProvider(
             LocalGlassAmount provides glassAmount,
             LocalGlassBackdrop provides backdrop
@@ -210,6 +222,7 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                         indication = null
                     ) { showGlassDebug = !showGlassDebug }
             )
+        }
         }
         }
 

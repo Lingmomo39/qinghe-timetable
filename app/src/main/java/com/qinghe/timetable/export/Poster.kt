@@ -297,29 +297,38 @@ object Poster {
 
     /* ---------------- 时刻表 ---------------- */
     private fun drawTimeTable(canvas: Canvas, cfg: PosterConfig, th: PosterTheme) {
-        canvas.drawColor(Color.WHITE)
+        // 跟随所选海报主题：底色、表头色块、文字色都从主题取，避免「选了樱花手绘却还是普通白表」
+        canvas.drawColor(c(th.card))
         canvas.drawRect(0f, 0f, W.toFloat(), 190f, Paint().apply { color = c(th.bg) })
-        canvas.drawText("时刻表", 96f, 105f, paint(c(th.text), 66f, true, Paint.Align.LEFT))
-        canvas.drawText(cfg.footer, 98f, 156f, paint(Color.argb(160, 60, 50, 60), 26f, false, Paint.Align.LEFT))
+        if (cfg.decor) {
+            val bubble = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c(th.cloud); alpha = 70 }
+            canvas.drawCircle(1220f, 90f, 54f, bubble)
+            canvas.drawCircle(1360f, 130f, 34f, bubble)
+        }
+        canvas.drawText("时刻表", 96f, 112f, paint(c(th.ink), 66f, true, Paint.Align.LEFT))
+        canvas.drawText(cfg.footer, 98f, 160f, paint(c(th.ink), 26f, false, Paint.Align.LEFT))
         val periods = cfg.periods
         val left = 110f; val right = W - 110f; val top = 260f; val bottom = H - 120f
         val headH = 76f; val rowH = Math.min(96f, (bottom - top - headH) / Math.max(periods.size, 1))
         val cols = listOf("节次", "开始", "结束", "时长")
         val colW = (right - left) / 4f
-        canvas.drawRect(left, top, right, top + headH, Paint().apply { color = c("#f3f6fc") })
+        val headColors = th.heads
         cols.forEachIndexed { i, s ->
-            canvas.drawText(s, left + colW * i + colW / 2, top + headH / 2 + 10f, paint(c("#31405c"), 28f, true))
+            val x0 = left + colW * i
+            roundRect(canvas, x0 + 4f, top + 4f, x0 + colW - 4f, top + headH - 4f, 26f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c(headColors[i % headColors.size]) })
+            canvas.drawText(s, x0 + colW / 2, top + headH / 2 + 10f, paint(Color.WHITE, 28f, true))
         }
         periods.forEachIndexed { i, p ->
             val y = top + headH + i * rowH
-            if (i % 2 == 1) canvas.drawRect(left, y, right, y + rowH, Paint().apply { color = c("#fafcff") })
+            if (i % 2 == 1) canvas.drawRect(left, y, right, y + rowH, Paint().apply { color = c(th.rowAlt) })
             val mins = com.qinghe.timetable.data.hm(p.end) - com.qinghe.timetable.data.hm(p.start)
             val row = listOf(p.label, p.start, p.end, if (mins > 0) "$mins 分钟" else "—")
             row.forEachIndexed { ci, v ->
-                canvas.drawText(v, left + colW * ci + colW / 2, y + rowH / 2 + 10f, paint(c("#2b3550"), if (i == 0) 30f else 28f))
+                canvas.drawText(v, left + colW * ci + colW / 2, y + rowH / 2 + 10f, paint(c(th.text), if (i == 0) 30f else 28f))
             }
         }
-        val line = Paint().apply { color = c("#e3e8f2"); strokeWidth = 2f }
+        val line = Paint().apply { color = c(th.line); strokeWidth = 2f }
         for (i in 0..periods.size + 1) {
             val yy = top + headH + i * rowH
             canvas.drawLine(left, yy, right, yy, line)
@@ -329,7 +338,7 @@ object Poster {
             canvas.drawLine(xx, top, xx, bottom, line)
         }
         canvas.drawLine(left, top, right, top, line)
-        canvas.drawText("青禾课程表", right, H - 70f, paint(c("#9aa5bb"), 22f, false, Paint.Align.RIGHT))
+        canvas.drawText("青禾课程表", right, H - 70f, paint(c(th.ink), 22f, false, Paint.Align.RIGHT))
     }
 
     /* ---------------- 混合 ---------------- */

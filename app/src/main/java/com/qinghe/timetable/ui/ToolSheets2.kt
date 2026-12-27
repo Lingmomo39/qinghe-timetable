@@ -679,7 +679,7 @@ fun AboutSheet(data: TimetableData, onDismiss: () -> Unit) {
     val crash = remember { com.qinghe.timetable.CrashRecorder.read(ctx) }
     QhSheet(onDismiss) {
         SheetTitle("关于青禾课程表", "v${com.qinghe.timetable.AppInfo.VERSION} · 纯原生版")
-        Text("今日课表 · 全周网格 · 加课改课 · 单双周 · 倒计时 · 课程搜索 · 课时统计 · 作业清单 · 番茄钟 · 备份恢复 · 海报导出（PNG / PDF / xlsx / docx / HTML / CSV）· 莫奈取色 · 深色模式 · 34 个工具",
+        Text("今日课表 · 全周网格 · 加课改课 · 单双周 · 倒计时 · 课程搜索 · 课时统计 · 作业清单 · 番茄钟 · 备份恢复 · 海报导出（PNG / PDF / xlsx / docx / HTML / CSV）· 莫奈取色 · 深色模式 · ${TOOLS.size} 个工具",
             fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
         if (crash.isNotEmpty()) {
             Text("上次闪退记录", fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))

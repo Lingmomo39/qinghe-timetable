@@ -251,15 +251,14 @@ fun QhSegmented(
                         if (amount > 0.01f) {
                             Modifier.glassSurface(
                                 shape = segShape,
-                                opaqueColor = Color.White.copy(0.95f),
-                                tintColor = Color.White.copy(0.42f + 0.28f * amount),
+                                opaqueColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                tintColor = Color.White.copy(0.30f + 0.25f * amount),
                                 interactive = false
                             )
                         } else {
-                            Modifier.background(Color.White.copy(alpha = 0.95f), segShape)
+                            Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow, segShape)
                         }
                     )
-                    .graphicsLayer { shadowElevation = 2.dp.toPx() }
             )
             Row(Modifier.fillMaxSize()) {
                 items.forEach { (key, label) ->

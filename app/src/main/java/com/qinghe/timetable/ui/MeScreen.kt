@@ -26,7 +26,7 @@ fun MeScreen(
     val s = data.settings
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp, 10.dp, 16.dp, 110.dp),
+        contentPadding = PaddingValues(16.dp, 10.dp, 16.dp, 150.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
@@ -67,6 +67,8 @@ fun MeScreen(
                 QhTile("主题配色", "莫奈取色", "◐") { onOpenTool("theme") }
                 IosRowDivider()
                 QhTile("深色模式", if (s.dark) "深色" else "浅色", "☾") { onOpenTool("dark") }
+                IosRowDivider()
+                QhTile("字体", if (s.regularFont) "常规字体" else "跟随系统", "A") { onOpenTool("font") }
                 IosRowDivider()
                 QhTile("新手引导", "重新看一遍用法", "?") { onOpenTool("guide") }
             }

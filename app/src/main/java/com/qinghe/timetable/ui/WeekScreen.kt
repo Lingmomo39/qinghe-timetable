@@ -36,7 +36,7 @@ fun WeekScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(12.dp, 10.dp, 12.dp, 110.dp),
+        contentPadding = PaddingValues(12.dp, 10.dp, 12.dp, 150.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         item {
@@ -113,7 +113,7 @@ fun WeekScreen(
                                     else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .85f),
                                     tintColor = if (l != null && shown)
                                         Color(parseHexColor(subjectColor(data, l.subject))).copy(alpha = .08f)
-                                    else Color.White.copy(alpha = 0.24f)
+                                    else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.35f)
                                 )
                                 .then(if (isNow) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp)) else Modifier)
                                 .clickable {

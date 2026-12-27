@@ -46,9 +46,9 @@ fun ToolSheet(
         "copytext" -> CopyTextSheet(data, state, onDismiss)
         "backup" -> BackupSheet(data, actions, onDismiss, ctx)
         "theme" -> ThemeSheet(actions, data, onDismiss)
-        "dark" -> SimpleActionSheet("深色模式",
-            if (data.settings.dark) "当前已开启，关闭后回到浅色。请回到设置切换。" else "当前是浅色，打开后立即切换。", onDismiss)
+        "dark" -> DarkModeToggleSheet(actions, data, onDismiss)
         "auto-update" -> AutoUpdateSheet(actions, data, onDismiss)
+        "font" -> FontSheet(actions, data, onDismiss)
         "guide" -> GuideSheet(onDismiss)
         "about" -> AboutSheet(data, onDismiss)
         "open-source" -> OpenSourceSheet(onDismiss)
@@ -121,6 +121,26 @@ fun AutoUpdateSheet(actions: TimetableActions, data: TimetableData, onDismiss: (
             .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("启动时自动检查新版本", Modifier.weight(1f), fontSize = 15.sp)
             Switch(checked = data.settings.autoUpdate, onCheckedChange = { actions.setAutoUpdate(it) })
+        }
+        Spacer(Modifier.height(12.dp))
+        QhBtn("完成", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+/** 字体大小：使用固定字号，不受系统「字体大小」影响，避免大字体撑破布局 */
+@Composable
+fun FontSheet(actions: TimetableActions, data: TimetableData, onDismiss: () -> Unit) {
+    QhSheet(onDismiss) {
+        SheetTitle("字体", "界面文字大小")
+        Text(
+            "系统把字体调大时，部分卡片和底栏可能挤在一起。打开「常规字体」后，本应用始终用标准字号，页面不会被撑破。",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp, bottom = 10.dp)
+        )
+        Row(Modifier.fillMaxWidth().clickable { actions.setRegularFont(!data.settings.regularFont) }
+            .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("常规字体（不跟随系统字体放大）", Modifier.weight(1f), fontSize = 15.sp)
+            Switch(checked = data.settings.regularFont, onCheckedChange = { actions.setRegularFont(it) })
         }
         Spacer(Modifier.height(12.dp))
         QhBtn("完成", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
@@ -440,6 +460,25 @@ fun DailyQuoteSheet(data: TimetableData, actions: TimetableActions, onDismiss: (
             }
         }
         Spacer(Modifier.height(8.dp))
+        QhBtn("完成", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
+    }
+}
+
+
+/** 深色模式开关：工具栏入口直接切换 */
+@Composable
+fun DarkModeToggleSheet(actions: TimetableActions, data: TimetableData, onDismiss: () -> Unit) {
+    QhSheet(onDismiss) {
+        SheetTitle("深色模式", "夜里看不刺眼")
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().clickable { actions.setDark(!data.settings.dark) }
+            .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("深色模式", Modifier.weight(1f), fontSize = 15.sp)
+            Switch(checked = data.settings.dark, onCheckedChange = { actions.setDark(it) })
+        }
+        Text("深色下的主色可在「我的 → 主题配色」里再单独调整。",
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
         QhBtn("完成", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
     }
 }

@@ -25,15 +25,23 @@ fun iosColorScheme(scheme: Scheme, dark: Boolean): ColorScheme {
     val primary = Color(scheme.primary.toInt())
     val onPrimary = Color(scheme.onPrimary.toInt())
     val tertiary = Color(scheme.tertiary.toInt())
-    val primaryContainer = primary.copy(alpha = if (dark) 0.26f else 0.14f)
-    val tertiaryContainer = tertiary.copy(alpha = if (dark) 0.22f else 0.12f)
     val label = if (dark) Color(0xFFF2F2F7) else Color(0xFF1C1C1E)
-    val secondaryLabel = if (dark) Color(0xFF98989F) else Color(0xFF8E8E93)
+    val secondaryLabel = if (dark) Color(0xFFAEAEB2) else Color(0xFF636366)
     val bg = if (dark) Color(0xFF000000) else Color(0xFFF2F2F7)
     val card = if (dark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
     val fill = if (dark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
     val separator = if (dark) Color(0xFF38383A) else Color(0xFFE5E5EA)
     val error = if (dark) Color(0xFFFF453A) else Color(0xFFFF3B30)
+    // 容器色用「卡片色 + 主色」混成不透明色：半透明容器叠在玻璃背景上会发暗，导致深底黑字看不清
+    fun mix(base: Color, tint: Color, ratio: Float) = Color(
+        red = base.red + (tint.red - base.red) * ratio,
+        green = base.green + (tint.green - base.green) * ratio,
+        blue = base.blue + (tint.blue - base.blue) * ratio,
+        alpha = 1f
+    )
+    val surfaceBase = if (dark) fill else card
+    val primaryContainer = mix(surfaceBase, primary, if (dark) 0.30f else 0.16f)
+    val tertiaryContainer = mix(surfaceBase, tertiary, if (dark) 0.26f else 0.14f)
 
     return if (dark) {
         darkColorScheme(
@@ -41,6 +49,7 @@ fun iosColorScheme(scheme: Scheme, dark: Boolean): ColorScheme {
             primaryContainer = primaryContainer, onPrimaryContainer = label,
             secondary = secondaryLabel, secondaryContainer = fill, onSecondaryContainer = label,
             tertiary = tertiary, tertiaryContainer = tertiaryContainer,
+            onTertiaryContainer = label,
             surface = bg, surfaceVariant = fill,
             surfaceContainerLowest = bg, surfaceContainerLow = card,
             surfaceContainer = fill, surfaceContainerHigh = fill, surfaceContainerHighest = fill,
@@ -54,6 +63,7 @@ fun iosColorScheme(scheme: Scheme, dark: Boolean): ColorScheme {
             primaryContainer = primaryContainer, onPrimaryContainer = label,
             secondary = secondaryLabel, secondaryContainer = fill, onSecondaryContainer = label,
             tertiary = tertiary, tertiaryContainer = tertiaryContainer,
+            onTertiaryContainer = label,
             surface = bg, surfaceVariant = fill,
             surfaceContainerLowest = card, surfaceContainerLow = card,
             surfaceContainer = fill, surfaceContainerHigh = fill, surfaceContainerHighest = fill,

@@ -30,6 +30,7 @@ val TOOLS: List<ToolEntry> = listOf(
     ToolEntry("backup", "备份与恢复", "换手机不丢数据", "数据", "⇅"),
     ToolEntry("theme", "莫奈取色", "换个配色整个 App 都变", "外观", "◐"),
     ToolEntry("dark", "深色模式", "夜里看不刺眼", "外观", "☾"),
+    ToolEntry("font", "字体大小", "常规字体 / 跟随系统", "外观", "A"),
     ToolEntry("guide", "新手引导", "再看一次用法", "查看", "?"),
     ToolEntry("about", "关于与更新", "版本和更新日志", "关于", "i"),
     ToolEntry("periods", "节次设置", "加晚自习、改上课时间", "课表", "≡"),
@@ -68,7 +69,7 @@ fun ToolsScreen(data: TimetableData, onPick: (String) -> Unit) {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp, 10.dp, 16.dp, 110.dp),
+        contentPadding = PaddingValues(16.dp, 10.dp, 16.dp, 150.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item(key = "tools-header") {

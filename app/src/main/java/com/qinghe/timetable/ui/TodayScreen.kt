@@ -44,7 +44,7 @@ fun TodayScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp, 10.dp, 16.dp, 110.dp),
+        contentPadding = PaddingValues(16.dp, 10.dp, 16.dp, 150.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
@@ -74,15 +74,14 @@ fun TodayScreen(
                     val on = d == day
                     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     Surface(
-                        color = if (on) Color.White.copy(alpha = 0.95f) else Color.Transparent,
+                        color = if (on) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent,
                         shape = RoundedCornerShape(18.dp),
-                        shadowElevation = if (on) 2.dp else 0.dp,
                         modifier = Modifier.weight(1f)
                             .then(
                                 if (on) Modifier.glassSurface(
                                     shape = RoundedCornerShape(18.dp),
-                                    opaqueColor = Color.White.copy(0.95f),
-                                    tintColor = Color.White.copy(0.45f),
+                                    opaqueColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    tintColor = Color.White.copy(0.30f),
                                     interactionSource = interaction
                                 ) else Modifier.pressSpring(true, 0.92f, interaction)
                             )
@@ -200,12 +199,12 @@ fun TodayScreen(
                 }
                 Spacer(Modifier.width(8.dp))
                 Surface(
-                    color = if (now || next) Color.White.copy(alpha = 0.90f)
+                    color = if (now || next) MaterialTheme.colorScheme.surfaceContainerHigh
                             else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f),
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.weight(1f).glassSurface(
                         shape = RoundedCornerShape(20.dp),
-                        opaqueColor = if (now || next) Color.White.copy(alpha = 0.90f)
+                        opaqueColor = if (now || next) MaterialTheme.colorScheme.surfaceContainerHigh
                             else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f),
                         interactive = false
                     )

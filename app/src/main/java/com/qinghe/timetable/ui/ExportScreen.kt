@@ -60,7 +60,7 @@ fun ExportScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp, 10.dp, 16.dp, 110.dp),
+        contentPadding = PaddingValues(16.dp, 10.dp, 16.dp, 150.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
@@ -111,6 +111,18 @@ fun ExportScreen(
                     )
                 }
             }
+        }
+        item {
+            val cur = Poster.STYLES[data.settings.posterStyle] ?: Poster.STYLES["sakura"]!!
+            Text(
+                "当前：「${cur.name}」 · " + when (cur.layout) {
+                    "table" -> "简洁网格，适合打印"
+                    "minimal" -> "极简留白，黑白表格"
+                    "elegant" -> "深色衬线，适合当壁纸"
+                    else -> "彩纸卡片 + 装饰，手绘感"
+                },
+                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         item { QhSection("导出格式") }
         item {
