@@ -158,14 +158,20 @@ fun ExportScreen(
     }
 }
 
-fun toast(ctx: Context, msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+/** Toast 必须在主线程弹出；导出在后台线程，统一 post 到主线程，避免后台线程直接 Toast 闪退 */
+fun toast(ctx: Context, msg: String) {
+    val appCtx = ctx.applicationContext
+    android.os.Handler(android.os.Looper.getMainLooper()).post {
+        Toast.makeText(appCtx, msg, Toast.LENGTH_SHORT).show()
+    }
+}
 
 /** 所有导出都在后台线程执行，避免 1600×1200 海报渲染卡住主线程 */
 private fun asyncExport(
     ctx: Context, cfg: PosterConfig, data: TimetableData, state: TimetableState, kind: String
 ) {
     val appCtx = ctx.applicationContext
-    Toast.makeText(appCtx, "正在生成…", Toast.LENGTH_SHORT).show()
+    toast(appCtx, "正在生成…")
     CoroutineScope(Dispatchers.Default).launch {
         try {
             when (kind) {
@@ -173,15 +179,15 @@ private fun asyncExport(
                 "share" -> {
                     val bmp = shareCardBitmap(data, state)
                     FileSaver.saveBitmap(appCtx, "课程表分享卡.png", bmp)
-                    Toast.makeText(appCtx, "已保存到 下载/课程表分享卡.png", Toast.LENGTH_SHORT).show()
+                    toast(appCtx, "已保存到 下载/课程表分享卡.png")
                 }
                 else -> {
                     exportText(appCtx, data, state, kind)
-                    Toast.makeText(appCtx, "已保存到 下载/${exportFileName(data, state, kind)}", Toast.LENGTH_SHORT).show()
+                    toast(appCtx, "已保存到 下载/${exportFileName(data, state, kind)}")
                 }
             }
-        } catch (e: Exception) {
-            Toast.makeText(appCtx, "导出失败：" + (e.message ?: "请重试"), Toast.LENGTH_SHORT).show()
+        } catch (t: Throwable) {
+            toast(appCtx, "导出失败：" + (t.message ?: "请重试"))
         }
     }
 }
