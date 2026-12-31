@@ -1,8 +1,11 @@
 package com.qinghe.timetable.ui
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -29,6 +32,7 @@ import com.qinghe.timetable.data.*
 import com.qinghe.timetable.export.Poster
 import com.qinghe.timetable.export.PosterConfig
 import com.qinghe.timetable.platform.FileSaver
+import com.qinghe.timetable.platform.ExportPrefs
 import java.util.Calendar
 
 @Composable
@@ -43,6 +47,31 @@ fun ExportScreen(
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val cfg = remember(data, state.weekNo, state.weekType, data.settings.posterStyle, data.settings.viewMode) {
         buildPosterConfig(data, state)
+    }
+    // 点格式只切换选中项，点「确认导出」才真正生成并保存
+    var kind by rememberSaveable { mutableStateOf("png") }
+    var saveLabel by rememberSaveable { mutableStateOf(ExportPrefs.label(ctx).ifEmpty { "下载" }) }
+    var saveCustom by rememberSaveable { mutableStateOf(ExportPrefs.treeUri(ctx) != null) }
+    val dirPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            try {
+                try {
+                    ctx.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    )
+                } catch (_: Throwable) {
+                    ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                val label = FileSaver.treeLabel(ctx, uri)
+                ExportPrefs.set(ctx, uri, label)
+                saveLabel = label
+                saveCustom = true
+                toast(ctx, "保存位置已改为「$label」")
+            } catch (t: Throwable) {
+                toast(ctx, "无法使用该文件夹：" + (t.message ?: "请换一个"))
+            }
+        }
     }
     // 预览在后台线程生成，避免进导出页卡住主线程
     var preview by remember(cfg) { mutableStateOf<android.graphics.Bitmap?>(null) }
@@ -127,28 +156,55 @@ fun ExportScreen(
         item { QhSection("导出格式") }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QhBtn("PNG 图片", Modifier.weight(1f)) { asyncExport(ctx, cfg, data, state, "png") }
-                    QhBtn("PDF 文档", Modifier.weight(1f), filled = false) { asyncExport(ctx, cfg, data, state, "pdf") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QhBtn("Excel 表格", Modifier.weight(1f), filled = false) { asyncExport(ctx, cfg, data, state, "xlsx") }
-                    QhBtn("Word 文档", Modifier.weight(1f), filled = false) { asyncExport(ctx, cfg, data, state, "docx") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QhBtn("网页 HTML", Modifier.weight(1f), filled = false) { asyncExport(ctx, cfg, data, state, "html") }
-                    QhBtn("CSV 文本", Modifier.weight(1f), filled = false) { asyncExport(ctx, cfg, data, state, "csv") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QhBtn("Word .doc", Modifier.weight(1f), filled = false) { asyncExport(ctx, cfg, data, state, "doc") }
-                    QhBtn("分享卡 · 二维码", Modifier.weight(1f), filled = false) {
-                        asyncExport(ctx, cfg, data, state, "share")
+                val formats = listOf(
+                    "png" to "PNG 图片", "pdf" to "PDF 文档",
+                    "xlsx" to "Excel 表格", "docx" to "Word 文档",
+                    "html" to "网页 HTML", "csv" to "CSV 文本",
+                    "doc" to "Word .doc", "share" to "分享卡"
+                )
+                formats.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { (k, label) ->
+                            QhBtn(label, Modifier.weight(1f), filled = kind == k) { kind = k }
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QhBtn("系统打印", Modifier.weight(1f), filled = false) { printPoster(ctx, cfg, data) }
-                    QhBtn("备份导出", Modifier.weight(1f), filled = false) { exportBackup(ctx, data) }
+                val curName = formats.firstOrNull { it.first == kind }?.second ?: "PNG 图片"
+                Text(
+                    "已选：$curName · 保存到：$saveLabel",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                QhBtn("确认导出", Modifier.fillMaxWidth()) {
+                    asyncExport(ctx, cfg, data, state, kind, saveLabel)
                 }
+            }
+        }
+        item { QhSection("保存位置") }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (saveCustom) "自定义：$saveLabel" else "默认：手机「下载」文件夹",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QhBtn("选择文件夹", Modifier.weight(1f), filled = false) {
+                        dirPicker.launch(null)
+                    }
+                    QhBtn("恢复默认", Modifier.weight(1f), filled = false, enabled = saveCustom) {
+                        ExportPrefs.clear(ctx)
+                        saveLabel = "下载"
+                        saveCustom = false
+                        toast(ctx, "已恢复保存到「下载」")
+                    }
+                }
+            }
+        }
+        item { QhSection("其他") }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QhBtn("系统打印", Modifier.weight(1f), filled = false) { printPoster(ctx, cfg, data) }
+                QhBtn("备份导出", Modifier.weight(1f), filled = false) { exportBackup(ctx, data) }
             }
         }
         item { QhSection("数据") }
@@ -168,32 +224,23 @@ fun toast(ctx: Context, msg: String) {
 
 /** 所有导出都在后台线程执行，避免 1600×1200 海报渲染卡住主线程 */
 private fun asyncExport(
-    ctx: Context, cfg: PosterConfig, data: TimetableData, state: TimetableState, kind: String
+    ctx: Context, cfg: PosterConfig, data: TimetableData, state: TimetableState, kind: String, saveLabel: String
 ) {
     val appCtx = ctx.applicationContext
     toast(appCtx, "正在生成…")
     CoroutineScope(Dispatchers.Default).launch {
         try {
-            when (kind) {
+            val result = when (kind) {
                 "png", "pdf" -> exportImage(appCtx, cfg, data, state, kind)
-                "share" -> {
-                    val bmp = shareCardBitmap(data, state)
-                    FileSaver.saveBitmap(appCtx, "课程表分享卡.png", bmp)
-                    toast(appCtx, "已保存到 下载/课程表分享卡.png")
-                }
-                else -> {
-                    exportText(appCtx, data, state, kind)
-                    toast(appCtx, "已保存到 下载/${exportFileName(data, state, kind)}")
-                }
+                "share" -> FileSaver.saveBitmap(appCtx, "课程表分享卡.png", shareCardBitmap(data, state))
+                else -> exportText(appCtx, data, state, kind)
             }
+            if (result != null) toast(appCtx, "已保存到 $result") else toast(appCtx, "导出失败：无法写入「$saveLabel」")
         } catch (t: Throwable) {
             toast(appCtx, "导出失败：" + (t.message ?: "请重试"))
         }
     }
 }
-
-private fun exportFileName(data: TimetableData, state: TimetableState, kind: String): String =
-    "课程表-${state.weekNo}周.$kind"
 
 fun buildPosterConfig(data: TimetableData, state: TimetableState): PosterConfig {
     val grid = mutableListOf<MutableList<String?>>()
@@ -223,28 +270,26 @@ fun buildPosterConfig(data: TimetableData, state: TimetableState): PosterConfig 
     )
 }
 
-fun exportImage(ctx: Context, cfg: PosterConfig, data: TimetableData, state: TimetableState, kind: String) {
+fun exportImage(ctx: Context, cfg: PosterConfig, data: TimetableData, state: TimetableState, kind: String): String? {
     val bmp = when (data.settings.viewMode) {
         "time" -> Poster.renderTimeTable(cfg)
         "mix" -> Poster.renderMix(cfg)
         else -> Poster.render(cfg)
     }
-    if (kind == "png") {
+    return if (kind == "png") {
         FileSaver.saveBitmap(ctx, "课程表-${state.weekNo}周.png", bmp)
-        toast(ctx, "已保存到 下载/课程表-${state.weekNo}周.png")
     } else {
         val pdf = com.qinghe.timetable.export.Exporter.pdfFromBitmap(bmp)
         FileSaver.saveBytes(ctx, "课程表-${state.weekNo}周.pdf", "application/pdf", pdf)
-        toast(ctx, "已保存到 下载/课程表-${state.weekNo}周.pdf")
     }
 }
 
-fun exportText(ctx: Context, data: TimetableData, state: TimetableState, kind: String) {
+fun exportText(ctx: Context, data: TimetableData, state: TimetableState, kind: String): String? {
     val cfg = buildPosterConfig(data, state)
     val style = Poster.STYLES[data.settings.posterStyle] ?: Poster.STYLES["sakura"]!!
     val th = Poster.THEMES[style.palette] ?: Poster.THEMES["sakura"]!!
     val week = state.weekNo
-    when (kind) {
+    return when (kind) {
         "xlsx" -> FileSaver.saveBytes(ctx, "课程表-${week}周.xlsx",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             com.qinghe.timetable.export.Exporter.xlsx(cfg))
@@ -257,8 +302,8 @@ fun exportText(ctx: Context, data: TimetableData, state: TimetableState, kind: S
             com.qinghe.timetable.export.Exporter.csv(cfg))
         "doc" -> FileSaver.saveBytes(ctx, "课程表-${week}周.doc", "application/msword",
             com.qinghe.timetable.export.Exporter.doc(cfg, th))
+        else -> null
     }
-    toast(ctx, "已保存到 下载/课程表-${week}周.$kind")
 }
 
 fun shareCardBitmap(data: TimetableData, state: TimetableState): android.graphics.Bitmap {
@@ -318,6 +363,14 @@ fun printPoster(ctx: Context, cfg: PosterConfig, data: TimetableData) {
 
 fun exportBackup(ctx: Context, data: TimetableData) {
     val json = data.toJson().toString(2)
-    FileSaver.saveBytes(ctx, "课程表备份.json", "application/json", json.toByteArray(Charsets.UTF_8))
-    toast(ctx, "已保存到 下载/课程表备份.json（导入请到工具 → 备份与恢复）")
+    val appCtx = ctx.applicationContext
+    CoroutineScope(Dispatchers.Default).launch {
+        try {
+            val saved = FileSaver.saveBytes(appCtx, "课程表备份.json", "application/json", json.toByteArray(Charsets.UTF_8))
+            if (saved != null) toast(appCtx, "已保存到 $saved（导入请到工具 → 备份与恢复）")
+            else toast(appCtx, "备份导出失败：无法写入保存位置")
+        } catch (t: Throwable) {
+            toast(appCtx, "备份导出失败：" + (t.message ?: "请重试"))
+        }
+    }
 }

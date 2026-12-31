@@ -57,8 +57,8 @@ fun BackupSheet(data: TimetableData, actions: TimetableActions, onDismiss: () ->
                 picker.launch(arrayOf("application/json", "text/plain", "*/*"))
             }
             QhBtn("保存备份", Modifier.weight(1f), filled = false) {
-                com.qinghe.timetable.platform.FileSaver.saveBytes(ctx, "课程表备份.json", "application/json", json.toByteArray())
-                toast(ctx, "已保存到 下载/课程表备份.json")
+                val saved = com.qinghe.timetable.platform.FileSaver.saveBytes(ctx, "课程表备份.json", "application/json", json.toByteArray())
+                if (saved != null) toast(ctx, "已保存到 $saved") else toast(ctx, "保存失败：无法写入保存位置")
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -564,8 +564,8 @@ fun ReportSheet(data: TimetableData, state: TimetableState, onDismiss: () -> Uni
                 }
                 val cfg = buildPosterConfig(data, state)
                 val bmp = Poster.renderReport(rows, cfg)
-                com.qinghe.timetable.platform.FileSaver.saveBitmap(ctx, "成绩单.png", bmp)
-                toast(ctx, "已保存到 下载/成绩单.png")
+                val saved = com.qinghe.timetable.platform.FileSaver.saveBitmap(ctx, "成绩单.png", bmp)
+                if (saved != null) toast(ctx, "已保存到 $saved") else toast(ctx, "保存失败：无法写入保存位置")
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -609,8 +609,8 @@ fun WallpaperSheet(data: TimetableData, state: TimetableState, onDismiss: () -> 
         Spacer(Modifier.height(8.dp))
         QhBtn("保存到相册", Modifier.fillMaxWidth()) {
             val bmp = Poster.renderWallpaper(buildPosterConfig(data, state))
-            com.qinghe.timetable.platform.FileSaver.saveBitmap(ctx, "课程表壁纸.png", bmp)
-            toast(ctx, "已保存到 下载/课程表壁纸.png")
+            val saved = com.qinghe.timetable.platform.FileSaver.saveBitmap(ctx, "课程表壁纸.png", bmp)
+            if (saved != null) toast(ctx, "已保存到 $saved") else toast(ctx, "保存失败：无法写入保存位置")
         }
         Spacer(Modifier.height(8.dp))
         QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
