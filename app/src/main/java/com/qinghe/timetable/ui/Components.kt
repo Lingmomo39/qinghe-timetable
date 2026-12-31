@@ -1,156 +1,162 @@
 package com.qinghe.timetable.ui
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
-/** 顶部标题栏（Material 3 风格，非 NavHost 结构也能用） */
+/** 主按钮 / 次按钮统一入口：圆角、无阴影、按压轻微回弹 */
 @Composable
-fun QhTopBar(eyebrow: String, title: String, sub: String? = null, actions: @Composable RowScope.() -> Unit = {}) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(eyebrow, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-            if (!sub.isNullOrEmpty()) {
-                Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, content = actions)
-    }
-}
-
-/** 主按钮 / 次按钮 / 描边按钮 统一入口：胶囊形状 + 按压缩放回弹 */
-@Composable
-fun QhBtn(text: String, modifier: Modifier = Modifier, filled: Boolean = true, enabled: Boolean = true, onClick: () -> Unit) {
+fun QhBtn(
+    text: String,
+    modifier: Modifier = Modifier,
+    filled: Boolean = true,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
     val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(10.dp)
+    val padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)
     if (filled) {
         Button(
             onClick = onClick, enabled = enabled,
-            modifier = modifier.pressSpring(enabled, 0.94f, interaction),
-            shape = RoundedCornerShape(50),
+            modifier = modifier.heightIn(min = 44.dp).pressSpring(enabled, 0.98f, interaction),
+            shape = shape,
             interactionSource = interaction,
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 11.dp),
+            contentPadding = padding,
             elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
-        ) { Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+        ) { Text(text, style = MaterialTheme.typography.labelLarge) }
     } else {
-        FilledTonalButton(
+        OutlinedButton(
             onClick = onClick, enabled = enabled,
-            modifier = modifier.pressSpring(enabled, 0.94f, interaction),
-            shape = RoundedCornerShape(50),
+            modifier = modifier.heightIn(min = 44.dp).pressSpring(enabled, 0.98f, interaction),
+            shape = shape,
             interactionSource = interaction,
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 11.dp),
-            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
-        ) { Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+            contentPadding = padding
+        ) { Text(text, style = MaterialTheme.typography.labelLarge) }
     }
 }
 
-/** iOS 分组列表行：半透明行底 + 细分隔线，常配合 IosSettingsGroup 使用 */
+/** 设置/工具列表行：左侧可选图标，右侧箭头 */
 @Composable
-fun QhTile(title: String, desc: String? = null, glyph: String? = null, onClick: () -> Unit) {
+fun QhTile(
+    title: String,
+    desc: String? = null,
+    icon: ImageVector? = null,
+    onClick: () -> Unit
+) {
     val interaction = remember { MutableInteractionSource() }
     Row(
         Modifier.fillMaxWidth()
-            .pressSpring(true, 0.97f, interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (glyph != null) {
-            Box(
-                Modifier.size(32.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), RoundedCornerShape(9.dp)),
-                contentAlignment = Alignment.Center
-            ) { Text(glyph, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary) }
-            Spacer(Modifier.width(12.dp))
+        if (icon != null) {
+            Icon(
+                icon, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 16.sp, fontWeight = FontWeight.Normal)
-            if (!desc.isNullOrEmpty()) Text(desc, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface)
+            if (!desc.isNullOrEmpty()) {
+                Text(desc, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp))
+            }
         }
-        Text("›", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
-    }
-}
-
-/** iOS 设置分组：多行包在一个圆角玻璃卡片里，行间细分隔线 */
-@Composable
-fun IosSettingsGroup(content: @Composable ColumnScope.() -> Unit) {
-    IosGroupCard {
-        content()
-        // 用分隔线包在每行后面更自然，这里由调用方在行间插入
-    }
-}
-
-@Composable
-fun IosRowDivider() {
-    val glassDivider = LocalGlassAmount.current > 0.01f
-    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-    Box(
-        Modifier.fillMaxWidth().padding(start = 58.dp).height(0.6.dp).then(
-            if (glassDivider) Modifier.background(
-                Brush.horizontalGradient(
-                    listOf(Color.White.copy(0.45f), Color.White.copy(0.05f), Color.Transparent)
-                )
-            ) else Modifier.background(dividerColor)
+        Icon(
+            Icons.Outlined.ChevronRight, contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
         )
-    )
+    }
 }
 
-/** iOS 开关行：整行可点，右侧 iOS 风格胶囊开关 */
+/** 列表行分隔线 */
 @Composable
-fun QhSwitchTile(title: String, desc: String? = null, checked: Boolean, onToggle: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
+fun QhRowDivider() = GlassRowDivider()
+
+/** 开关行 */
+@Composable
+fun QhSwitchTile(
+    title: String,
+    desc: String? = null,
+    icon: ImageVector? = null,
+    checked: Boolean,
+    onToggle: () -> Unit
+) {
     Row(
         Modifier.fillMaxWidth()
-            .pressSpring(true, 0.97f, interaction)
-            .clickable(interactionSource = interaction, indication = null, onClick = onToggle)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .clickable { onToggle() }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier.size(32.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), RoundedCornerShape(9.dp)),
-            contentAlignment = Alignment.Center
-        ) { Text("⏰", fontSize = 15.sp, color = MaterialTheme.colorScheme.primary) }
-        Spacer(Modifier.width(12.dp))
+        if (icon != null) {
+            Icon(
+                icon, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(14.dp))
+        }
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 16.sp, fontWeight = FontWeight.Normal)
-            if (!desc.isNullOrEmpty()) Text(desc, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (!desc.isNullOrEmpty()) {
+                Text(desc, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp))
+            }
         }
         Switch(checked = checked, onCheckedChange = { onToggle() })
     }
 }
 
-/** 统计小卡片 */
+/** 三项统计，不带任何装饰 */
 @Composable
 fun QhStatRow(items: List<Pair<String, String>>) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.forEach { (value, label) ->
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+        items.forEachIndexed { index, (value, label) ->
+            if (index > 0) {
+                Box(Modifier.width(1.dp).height(36.dp).background(MaterialTheme.colorScheme.outlineVariant))
+            }
             Column(
-                Modifier.weight(1f)
-                    .glassSurface(shape = RoundedCornerShape(16.dp), interactive = false)
-                    .padding(12.dp),
+                Modifier.weight(1f).padding(vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(value, style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface)
+                Text(label, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp))
             }
         }
     }
@@ -160,32 +166,40 @@ fun QhStatRow(items: List<Pair<String, String>>) {
 @Composable
 fun QhEmpty(text: String) {
     Text(
-        text, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        text, style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+        textAlign = TextAlign.Center
     )
 }
 
+/** 分组标题 */
 @Composable
 fun QhSection(title: String) {
     Text(
-        title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+        title, style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 18.dp, bottom = 6.dp)
+        modifier = Modifier.padding(top = 20.dp, bottom = 8.dp, start = 4.dp)
     )
 }
 
-/** 底部弹层：所有工具都用它，自动处理返回键与遮罩 */
+/** 底部弹层 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QhSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.25f
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = if (dark) Color(0xFF1C1C1E) else Color(0xFFF9F9FB),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        dragHandle = { Box(Modifier.padding(vertical = 10.dp).size(width = 38.dp, height = 5.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))) }
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        dragHandle = {
+            Box(
+                Modifier
+                    .padding(vertical = 10.dp)
+                    .size(width = 36.dp, height = 4.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp))
+            )
+        }
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
@@ -200,17 +214,16 @@ fun QhSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) 
 fun QhConfirm(title: String, text: String, onOk: () -> Unit, onCancel: () -> Unit) {
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text(title) },
-        text = { Text(text) },
+        title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+        text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
         confirmButton = { TextButton(onClick = onOk) { Text("确定") } },
-        dismissButton = { TextButton(onClick = onCancel) { Text("取消") } }
+        dismissButton = { TextButton(onClick = onCancel) { Text("取消") } },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(16.dp)
     )
 }
 
-/**
- * 胶囊分段控件：选中块用 spring 在各选项间滑动（流动性）。
- * items: key to label，selectedKey 当前选中。
- */
+/** 分段切换：选中块位移过渡，实色区分 */
 @Composable
 fun QhSegmented(
     items: List<Pair<String, String>>,
@@ -220,70 +233,121 @@ fun QhSegmented(
 ) {
     val count = items.size
     val selectedIndex = items.indexOfFirst { it.first == selectedKey }.coerceAtLeast(0)
-    val pos by animateFloatAsState(
-        targetValue = selectedIndex.toFloat(),
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 420f),
-        label = "segPos"
-    )
-    val amount = LocalGlassAmount.current
-    val segShape = RoundedCornerShape(50)
+    val pos by animateFloatAsState(targetValue = selectedIndex.toFloat(), label = "segPos")
+    val segShape = RoundedCornerShape(8.dp)
     Box(
         modifier
             .fillMaxWidth()
-            .height(44.dp)
-            .glassSurface(
-                shape = segShape,
-                opaqueColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tintColor = if (isDarkSurface()) Color.White.copy(0.10f) else Color.White.copy(0.32f),
-                interactive = false
-            )
+            .height(40.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, segShape)
             .padding(3.dp)
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val itemW = maxWidth / count
-            // 滑动的选中胶囊
             Box(
                 Modifier
                     .offset(x = itemW * pos)
                     .width(itemW)
                     .fillMaxHeight()
-                    .then(
-                        if (amount > 0.01f) {
-                            Modifier.glassSurface(
-                                shape = segShape,
-                                opaqueColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                tintColor = Color.White.copy(0.30f + 0.25f * amount),
-                                interactive = false
-                            )
-                        } else {
-                            Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow, segShape)
-                        }
-                    )
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow, segShape)
             )
             Row(Modifier.fillMaxSize()) {
                 items.forEach { (key, label) ->
                     val on = key == selectedKey
-                    val interaction = remember { MutableInteractionSource() }
                     Box(
                         Modifier
                             .weight(1f).fillMaxHeight()
-                            .pressSpring(true, 0.94f, interaction)
                             .clickable(
-                                interactionSource = interaction,
+                                interactionSource = remember { MutableInteractionSource() },
                                 indication = null
                             ) { onSelect(key) },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            label,
-                            fontSize = 13.sp,
+                            label, style = MaterialTheme.typography.labelLarge,
                             fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (on) MaterialTheme.colorScheme.onSurface
-                            else MaterialTheme.colorScheme.onSurfaceVariant
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
         }
+    }
+}
+
+/** 可选项标签：选中用主色实底，未选中用容器色 + 细边 */
+@Composable
+fun QhChoiceChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier
+            .background(
+                if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape
+            )
+            .then(
+                if (selected) Modifier
+                else Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 9.dp)
+    ) {
+        Text(
+            text, style = MaterialTheme.typography.labelLarge,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary
+            else MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+/** 页面统一内边距：底部给底栏留出空间 */
+val QhPagePadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 112.dp)
+
+/** 大标题行：标题在左，操作在右 */
+@Composable
+fun QhScreenTitle(title: String, subtitle: String? = null, actions: @Composable RowScope.() -> Unit = {}) {
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface)
+            if (!subtitle.isNullOrEmpty()) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+    }
+}
+
+/** 右侧细滚动条：随 LazyColumn 滚动出现，静止时自动隐去 */
+@Composable
+fun Modifier.qhScrollbar(state: LazyListState): Modifier {
+    val show by remember(state) {
+        derivedStateOf { state.isScrollInProgress }
+    }
+    val alpha by animateFloatAsState(targetValue = if (show) 1f else 0f, label = "scrollbar")
+    val barColor = MaterialTheme.colorScheme.onSurfaceVariant
+    return this.drawWithContent {
+        drawContent()
+        val total = state.layoutInfo.totalItemsCount
+        val visible = state.layoutInfo.visibleItemsInfo.size
+        if (total <= visible || visible == 0) return@drawWithContent
+        val thumbH = (size.height * visible / total).coerceAtLeast(48.dp.toPx())
+        val maxScroll = (total - visible).coerceAtLeast(1)
+        val y = (size.height - thumbH) * (state.firstVisibleItemIndex.toFloat() / maxScroll)
+        val x = size.width - 4.dp.toPx()
+        drawRoundRect(
+            color = barColor.copy(alpha = 0.35f * alpha),
+            topLeft = Offset(x, y),
+            size = Size(3.dp.toPx(), thumbH),
+            cornerRadius = CornerRadius(1.5f * density, 1.5f * density)
+        )
     }
 }

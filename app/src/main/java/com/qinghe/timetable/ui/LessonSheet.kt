@@ -10,7 +10,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.qinghe.timetable.data.*
 
 /** 课程详情弹层 */
@@ -32,12 +31,12 @@ fun LessonDetailSheet(
     var movePid by remember { mutableStateOf(pid) }
 
     QhSheet(onDismiss) {
-        Text(subjectName(l?.subject ?: ""), fontSize = 21.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+        Text(subjectName(l?.subject ?: ""), style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
             color = androidx.compose.ui.graphics.Color(parseHexColor(subjectColor(data, l?.subject ?: "study"))))
         Text(
             "${DAY_NAMES.getOrElse(day) { "周$day" }} ${Dates.md(state.dayDate(day))} · " +
                 "${p?.full ?: pid} · ${p?.start ?: ""} – ${p?.end ?: ""}",
-            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(12.dp))
         listOf(
@@ -48,8 +47,8 @@ fun LessonDetailSheet(
             "作业" to "$todo 项未完成"
         ).forEach { (k, v) ->
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                Text(k, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(60.dp))
-                Text(v, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text(k, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(60.dp))
+                Text(v, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -104,7 +103,7 @@ fun LessonEditSheet(
 
     QhSheet(onDismiss) {
         Text(if (existing != null) "编辑课程" else "添加课程",
-            fontSize = 21.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QhSelect("星期", (1..5).map { it.toString() to DAY_NAMES[it] }, day.toString(), Modifier.weight(1f)) { day = it.toInt() }
@@ -128,7 +127,7 @@ fun LessonEditSheet(
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(bind, { bind = it })
-            Text("把「${subjectName(subject)}」和这位老师记住", fontSize = 13.sp)
+            Text("把「${subjectName(subject)}」和这位老师记住", style = MaterialTheme.typography.bodySmall)
         }
         Spacer(Modifier.height(10.dp))
         QhBtn("保存", Modifier.fillMaxWidth()) {
@@ -146,8 +145,8 @@ fun QhSelect(label: String, options: List<Pair<String, String>>, value: String, 
     Box(modifier) {
         OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
             Column(Modifier.fillMaxWidth()) {
-                Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(options.firstOrNull { it.first == value }?.second ?: value, fontSize = 14.sp, maxLines = 1)
+                Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(options.firstOrNull { it.first == value }?.second ?: value, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
             }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

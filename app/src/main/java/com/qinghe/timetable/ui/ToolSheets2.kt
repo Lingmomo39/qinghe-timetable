@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.qinghe.timetable.data.*
 import com.qinghe.timetable.export.Poster
 import java.util.Calendar
@@ -42,7 +41,7 @@ fun BackupSheet(data: TimetableData, actions: TimetableActions, onDismiss: () ->
     QhSheet(onDismiss) {
         SheetTitle("备份与恢复", "换手机前导出一次，在新手机上导入")
         Text("当前 ${data.lessons.size} 节课 · ${data.todos.size} 条作业 · ${data.exams.size} 个日期",
-            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(10.dp))
                 TextField(json, {}, label = { Text("备份内容（可复制保存）") }, readOnly = true,
             modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 180.dp))
@@ -72,7 +71,7 @@ fun ThemeSheet(actions: TimetableActions, data: TimetableData, onDismiss: () -> 
     val currentSeed = if (data.settings.dark) data.settings.darkSeed else data.settings.seed
     val scheme = Monet.scheme(currentSeed, data.settings.dark)
     QhSheet(onDismiss) {
-        SheetTitle("莫奈取色", "选一个种子色，整套界面会跟着变")
+        SheetTitle("主题配色", "选一个种子色，界面强调色会跟着变")
         // 实时调色板预览：点色块后这里立刻变化，确认生效
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 10.dp)) {
             listOf(
@@ -86,7 +85,7 @@ fun ThemeSheet(actions: TimetableActions, data: TimetableData, onDismiss: () -> 
                         modifier = Modifier.fillMaxWidth().height(34.dp)
                             .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
                     ) {}
-                    Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 3.dp))
                 }
             }
@@ -112,19 +111,6 @@ fun ThemeSheet(actions: TimetableActions, data: TimetableData, onDismiss: () -> 
             QhBtn("浅色", Modifier.weight(1f), filled = !data.settings.dark) { actions.setDark(false) }
             QhBtn("深色", Modifier.weight(1f), filled = data.settings.dark) { actions.setDark(true) }
         }
-        Spacer(Modifier.height(10.dp))
-        Text("玻璃效果", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Text("真实折射与高光：晶莹通透，可随时降档省电", fontSize = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, bottom = 6.dp))
-        QhSegmented(
-            items = listOf("off" to "不透明", "glass" to "玻璃", "liquid" to "液态玻璃"),
-            selectedKey = data.settings.glassMode
-        ) { key ->
-            actions.setGlassMode(key)
-        }
-        Text("性能开销：低端机可能略卡，可在「不透明 / 玻璃 / 液态玻璃」间切换",
-            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
-        Spacer(Modifier.height(8.dp))
         QhBtn("完成", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
     }
 }
@@ -134,25 +120,19 @@ fun ColorSwatch(name: String, color: String, selected: Boolean, onClick: () -> U
     val argb = parseHexColor(color)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.size(52.dp)
+            Modifier.size(44.dp)
                 .border(
-                    width = if (selected) 2.5.dp else 0.75.dp,
+                    width = if (selected) 2.dp else 1.dp,
                     color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                     shape = androidx.compose.foundation.shape.CircleShape
                 )
-                .padding(3.dp)
+                .padding(4.dp)
                 .clip(androidx.compose.foundation.shape.CircleShape)
                 .background(androidx.compose.ui.graphics.Color(argb))
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center
-        ) {
-            if (selected) {
-                Text("✓", fontSize = 20.sp, fontWeight = FontWeight.Bold,
-                    color = if (androidx.compose.ui.graphics.Color(argb).luminance() > 0.5f)
-                        androidx.compose.ui.graphics.Color(0xFF1C1C1E) else androidx.compose.ui.graphics.Color.White)
-            }
-        }
-        Text(name.substringAfter("·"), fontSize = 10.sp,
+        ) {}
+        Text(name.substringAfter("·"), style = MaterialTheme.typography.bodySmall,
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             modifier = Modifier.padding(top = 3.dp))
@@ -182,7 +162,7 @@ fun DarkThemeSheet(actions: TimetableActions, data: TimetableData, onDismiss: ()
 fun PeriodsSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     QhSheet(onDismiss) {
-        SheetTitle("节次设置", "直接改名称与上课时间，可加晚自习")
+        SheetTitle("节次设置", "改名称与时间，可增加节次")
         Column(Modifier.padding(vertical = 8.dp)) {
             data.settings.periods.forEachIndexed { i, p ->
                 var label by remember(p.id) { mutableStateOf(p.label) }
@@ -190,21 +170,21 @@ fun PeriodsSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -
                 var end by remember(p.id) { mutableStateOf(p.end) }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     OutlinedTextField(label, { label = it }, singleLine = true,
-                        modifier = Modifier.weight(1f), label = { Text("名称", fontSize = 10.sp) })
+                        modifier = Modifier.weight(1f), label = { Text("名称", style = MaterialTheme.typography.bodySmall) })
                     OutlinedTextField(start, { start = it }, singleLine = true,
-                        modifier = Modifier.width(74.dp), label = { Text("开始", fontSize = 10.sp) })
+                        modifier = Modifier.width(74.dp), label = { Text("开始", style = MaterialTheme.typography.bodySmall) })
                     OutlinedTextField(end, { end = it }, singleLine = true,
-                        modifier = Modifier.width(74.dp), label = { Text("结束", fontSize = 10.sp) })
+                        modifier = Modifier.width(74.dp), label = { Text("结束", style = MaterialTheme.typography.bodySmall) })
                     TextButton(onClick = {
                         actions.updatePeriod(i, label.trim().ifEmpty { p.label }, start.trim(), end.trim())
                         toast(ctx, "已保存「${p.full}」")
-                    }) { Text("存") }
-                    TextButton(onClick = { actions.removePeriod(i) }) { Text("删") }
+                    }) { Text("保存") }
+                    TextButton(onClick = { actions.removePeriod(i) }) { Text("删除") }
                 }
                 Spacer(Modifier.height(4.dp))
             }
         }
-        QhBtn("＋ 添加一节", Modifier.fillMaxWidth(), filled = false) { actions.addPeriod() }
+        QhBtn("添加一节", Modifier.fillMaxWidth(), filled = false) { actions.addPeriod() }
         Spacer(Modifier.height(8.dp))
         QhBtn("完成", Modifier.fillMaxWidth()) { onDismiss() }
     }
@@ -221,13 +201,13 @@ fun SubjectColorsSheet(data: TimetableData, actions: TimetableActions, onDismiss
     val ctx = LocalContext.current
     var editing by remember { mutableStateOf<String?>(null) }
     QhSheet(onDismiss) {
-        SheetTitle("科目颜色", "点色圆改色，课表卡片与统计一起变")
+        SheetTitle("科目颜色", "选择颜色，课表与统计一起更新")
         Column(Modifier.padding(vertical = 8.dp)) {
             SUBJECTS.forEach { sub ->
                 val cur = subjectColor(data, sub.key)
                 Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(sub.name, Modifier.weight(1f), fontSize = 14.sp)
+                        Text(sub.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         Box(
                             Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape)
                                 .background(androidx.compose.ui.graphics.Color(parseHexColor(cur)))
@@ -288,7 +268,7 @@ fun GradesSheet(data: TimetableData, actions: TimetableActions, onDismiss: () ->
     val avg = if (data.grades.isEmpty()) "—" else
         "%.1f".format(data.grades.sumOf { it.score / it.full.coerceAtLeast(1.0) * 100 } / data.grades.size)
     QhSheet(onDismiss) {
-        SheetTitle("成绩记录", "整理了 ${data.grades.size} 次，折算平均 $avg 分")
+        SheetTitle("成绩记录", "${data.grades.size} 次记录，折算平均 $avg 分")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QhSelect("科目", SUBJECTS.map { it.key to it.name }, subject, Modifier.weight(1f)) { subject = it }
             OutlinedTextField(name, { name = it }, label = { Text("考试名称") }, singleLine = true, modifier = Modifier.weight(1f))
@@ -311,9 +291,9 @@ fun GradesSheet(data: TimetableData, actions: TimetableActions, onDismiss: () ->
         Column(Modifier.padding(vertical = 8.dp)) {
             data.grades.forEachIndexed { i, g ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${subjectName(g.subject)} · ${g.name}", Modifier.weight(1f), fontSize = 13.sp)
-                    Text("${g.score}/${g.full} · ${g.date}", fontSize = 12.sp)
-                    TextButton(onClick = { actions.removeGrade(i) }) { Text("删") }
+                    Text("${subjectName(g.subject)} · ${g.name}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    Text("${g.score}/${g.full} · ${g.date}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { actions.removeGrade(i) }) { Text("删除") }
                 }
             }
         }
@@ -329,10 +309,9 @@ fun ProfilesSheet(data: TimetableData, actions: TimetableActions, onDismiss: () 
         Column {
             data.profiles.forEachIndexed { i, p ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (i == data.activeProfile) "✓ " else "", color = MaterialTheme.colorScheme.primary)
                     Column(Modifier.weight(1f)) {
-                        Text(p.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text("${p.lessons.size} 节课", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(p.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Text("${p.lessons.size} 节课", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     TextButton(onClick = { actions.switchProfile(i) }) { Text(if (i == data.activeProfile) "当前" else "切换") }
                 }
@@ -351,12 +330,12 @@ fun TeachersSheet(data: TimetableData, actions: TimetableActions, onDismiss: () 
     var subject by remember { mutableStateOf("chinese") }
     var teacher by remember { mutableStateOf("") }
     QhSheet(onDismiss) {
-        SheetTitle("老师快捷", "绑定后，改课时一选科目就自动带出老师")
+        SheetTitle("老师快捷", "绑定后，选择科目会自动填入老师")
         Column {
             data.teacherMap.forEach { (sub, t) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(subjectName(sub), Modifier.weight(1f), fontSize = 14.sp)
-                    Text(t, fontSize = 14.sp)
+                    Text(subjectName(sub), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text(t, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -385,8 +364,8 @@ fun CheckinSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -
     var d = Calendar.getInstance()
     while (data.checkins.contains(Dates.ymd(d))) { streak++; d = Dates.addDays(d, -1) }
     QhSheet(onDismiss) {
-        SheetTitle("学习打卡", "连续 $streak 天 · 累计 ${data.checkins.size} 天")
-        Text("$streak", fontSize = 64.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 10.dp))
+        SheetTitle("学习打卡", "连续 $streak 天，累计 ${data.checkins.size} 天")
+        Text("$streak", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 10.dp))
         QhBtn(if (done) "今天已经打过卡了" else "今天打卡", Modifier.fillMaxWidth(), filled = !done) {
             actions.checkinToday()
         }
@@ -398,7 +377,7 @@ fun CheckinSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -
 @Composable
 fun TrendSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit) {
     QhSheet(onDismiss) {
-        SheetTitle("成绩趋势", "按时间看每次考试的折算分")
+        SheetTitle("成绩趋势", "按时间查看每次折算分")
         val sorted = data.grades.sortedBy { it.date }
         if (sorted.size < 2) QhEmpty("至少记录两次成绩才能画趋势")
         else {
@@ -409,9 +388,9 @@ fun TrendSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> 
                 sorted.forEach { g ->
                     val pct = (g.score / g.full.coerceAtLeast(1.0) * 100).coerceIn(0.0, 100.0)
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${subjectName(g.subject)} · ${g.name}", Modifier.weight(1f), fontSize = 13.sp)
-                        Text("%.0f".format(pct), Modifier.width(40.dp), fontSize = 12.sp)
-                        Text(g.date, Modifier.width(90.dp), fontSize = 11.sp,
+                        Text("${subjectName(g.subject)} · ${g.name}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                        Text("%.0f".format(pct), Modifier.width(40.dp), style = MaterialTheme.typography.bodySmall)
+                        Text(g.date, Modifier.width(90.dp), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -470,7 +449,7 @@ fun TodayLeftSheet(data: TimetableData, state: TimetableState, onDismiss: () -> 
         }
     }
     QhSheet(onDismiss) {
-        SheetTitle("还要上几节", "${DAY_NAMES.getOrElse(state.day) { "" }} · ${if (real) "今天" else "选中这天"}")
+        SheetTitle("还要上几节", "${DAY_NAMES.getOrElse(state.day) { "" }} · ${if (real) "今天" else "所选日期"}")
         Spacer(Modifier.height(10.dp))
         QhStatRow(listOf(
             left.toString() to "还剩几节",
@@ -485,14 +464,14 @@ fun TodayLeftSheet(data: TimetableData, state: TimetableState, onDismiss: () -> 
 @Composable
 fun ProgressSheet(data: TimetableData, onDismiss: () -> Unit) {
     QhSheet(onDismiss) {
-        SheetTitle("课程进度", "在课程详情里可以写「讲到第几章」")
+        SheetTitle("课程进度", "在课程详情里记录讲到第几章")
         val rows = data.lessons.filter { it.value.progress.isNotEmpty() }
         if (rows.isEmpty()) QhEmpty("还没有记录。打开任意一节课 → 记进度。")
         else Column {
             rows.forEach { (k, l) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                    Text(subjectName(l.subject), Modifier.weight(1f), fontSize = 14.sp)
-                    Text(l.progress, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(subjectName(l.subject), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text(l.progress, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -509,7 +488,7 @@ fun SwapLogSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -
         else Column {
             data.swapLog.take(12).forEachIndexed { i, e ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${e.from} → ${e.to}", Modifier.weight(1f), fontSize = 13.sp)
+                    Text("${e.from} → ${e.to}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = { actions.undoSwap(i) }) { Text("撤销") }
                 }
             }
@@ -524,8 +503,8 @@ fun ShareCodeSheet(data: TimetableData, actions: TimetableActions, onDismiss: ()
     val code = remember(data.lessons) { actions.shareCode() }
     var input by remember { mutableStateOf("") }
     QhSheet(onDismiss) {
-        SheetTitle("共享课表", "把这段代码发给同学，他在下面粘贴就能得到同一张课表")
-        Text(code, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp))
+        SheetTitle("共享课表", "把课表码发给同学，对方粘贴即可导入")
+        Text(code, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 10.dp))
         QhBtn("复制", Modifier.fillMaxWidth()) {
             val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("share-code", code))
@@ -545,14 +524,14 @@ fun ShareCodeSheet(data: TimetableData, actions: TimetableActions, onDismiss: ()
 @Composable
 fun ReportSheet(data: TimetableData, state: TimetableState, onDismiss: () -> Unit, ctx: Context) {
     QhSheet(onDismiss) {
-        SheetTitle("成绩单", "汇总并导出")
+        SheetTitle("成绩单", "汇总并导出 PNG")
         if (data.grades.isEmpty()) QhEmpty("先在「成绩记录」里记几条")
         else {
             Column {
                 data.grades.sortedByDescending { it.date }.forEach { g ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        Text("${subjectName(g.subject)} · ${g.name}", Modifier.weight(1f), fontSize = 13.sp)
-                        Text("${g.score}/${g.full}", fontSize = 13.sp)
+                        Text("${subjectName(g.subject)} · ${g.name}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                        Text("${g.score}/${g.full}", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -591,8 +570,8 @@ fun CalendarSheet(data: TimetableData, state: TimetableState, onDismiss: () -> U
                 val mark = marks[d]
                 if (mark != null) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                        Text("$d 日", Modifier.width(56.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text(mark, fontSize = 13.sp)
+                        Text("$d 日", Modifier.width(56.dp), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        Text(mark, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -605,7 +584,7 @@ fun CalendarSheet(data: TimetableData, state: TimetableState, onDismiss: () -> U
 @Composable
 fun WallpaperSheet(data: TimetableData, state: TimetableState, onDismiss: () -> Unit, ctx: Context) {
     QhSheet(onDismiss) {
-        SheetTitle("课表壁纸", "1080 × 2400，竖屏手机一拍即用")
+        SheetTitle("课表壁纸", "1080 × 2400，可直接设为壁纸")
         Spacer(Modifier.height(8.dp))
         QhBtn("保存到相册", Modifier.fillMaxWidth()) {
             val bmp = Poster.renderWallpaper(buildPosterConfig(data, state))
@@ -620,7 +599,7 @@ fun WallpaperSheet(data: TimetableData, state: TimetableState, onDismiss: () -> 
 @Composable
 fun FocusStatsSheet(data: TimetableData, onDismiss: () -> Unit) {
     QhSheet(onDismiss) {
-        SheetTitle("学习时长", "近 7 天专注")
+        SheetTitle("学习时长", "近 7 天专注记录")
         val today = Calendar.getInstance()
         val days = (6 downTo 0).map { i ->
             val d = Dates.addDays(today, -i)
@@ -630,13 +609,13 @@ fun FocusStatsSheet(data: TimetableData, onDismiss: () -> Unit) {
         }
         val total = days.sumOf { it.second }
         val max = (days.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
-        Text("共 $total 分钟", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("共 $total 分钟", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.padding(top = 10.dp)) {
             days.forEach { (label, min) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, Modifier.width(44.dp), fontSize = 12.sp)
+                    Text(label, Modifier.width(44.dp), style = MaterialTheme.typography.bodySmall)
                     LinearProgressIndicator(progress = min.toFloat() / max, modifier = Modifier.weight(1f))
-                    Text("${min}m", Modifier.width(46.dp), fontSize = 12.sp)
+                    Text("${min}m", Modifier.width(46.dp), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -655,7 +634,7 @@ fun ProfileSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -
     var weekNo by remember { mutableStateOf(data.settings.weekNo.toString()) }
     var base by remember { mutableStateOf(data.settings.baseMonday) }
     QhSheet(onDismiss) {
-        SheetTitle("个人资料")
+        SheetTitle("个人资料", "昵称、头像、学校与班级")
         OutlinedTextField(nickname, { nickname = it }, label = { Text("昵称") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(avatar, { avatar = it }, label = { Text("头像文字（1 个字）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(school, { school = it }, label = { Text("学校") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -680,10 +659,10 @@ fun AboutSheet(data: TimetableData, onDismiss: () -> Unit) {
     QhSheet(onDismiss) {
         SheetTitle("关于青禾课程表", "v${com.qinghe.timetable.AppInfo.VERSION} · 纯原生版")
         Text("今日课表 · 全周网格 · 加课改课 · 单双周 · 倒计时 · 课程搜索 · 课时统计 · 作业清单 · 番茄钟 · 备份恢复 · 海报导出（PNG / PDF / xlsx / docx / HTML / CSV）· 莫奈取色 · 深色模式 · ${TOOLS.size} 个工具",
-            fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
+            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 10.dp))
         if (crash.isNotEmpty()) {
-            Text("上次闪退记录", fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
-            Text(crash.take(600), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Text("上次闪退记录", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 14.dp))
+            Text(crash.take(600), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp))
         }
         Spacer(Modifier.height(12.dp))
@@ -699,17 +678,17 @@ fun OpenSourceSheet(onDismiss: () -> Unit) {
             listOf(
                 "AndroidX / Jetpack Compose / Material Components" to "Apache License 2.0 · Copyright (C) The Android Open Source Project\n用途：界面框架、Compose UI、Material 组件、Activity 等基础能力\n来源：https://developer.android.com/jetpack",
                 "Kotlin 标准库 / kotlinx.coroutines" to "Apache License 2.0 · Copyright (C) JetBrains s.r.o. 及 Kotlin 贡献者\n用途：应用主要开发语言与协程并发库\n来源：https://kotlinlang.org/",
-                "Miuix Blur / BiliPai LiquidGlass" to "Apache License 2.0 · Copyright (C) compose-miuix-ui contributors / Kyant0\n用途：液态玻璃材质（模糊、光谱色散折射、高光等）渲染，用于底部导航\n来源：https://github.com/compose-miuix-ui/miuix · https://github.com/Kyant0/AndroidLiquidGlass",
-                "Material Icons Extended (androidx.compose.material:material-icons-extended)" to "Apache License 2.0 · Copyright (C) Google LLC\n用途：Material 3 界面中的功能图标\n来源：https://github.com/google/material-design-icons"
+                "Material Icons Extended (androidx.compose.material:material-icons-extended)" to "Apache License 2.0 · Copyright (C) Google LLC\n用途：Material 3 界面中的功能图标\n来源：https://github.com/google/material-design-icons",
+                "Geist / Newsreader 字体" to "SIL Open Font License 1.1 · Copyright (C) The Geist Project Authors / The Newsreader Project Authors\n用途：界面无衬线字体与标题衬线字体\n来源：https://github.com/vercel/geist-font · https://github.com/productiontype/Newsreader"
             ).forEach { (name, desc) ->
-                Text(name, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
-                Text(desc, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+                Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text("许可证全文", fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
+            Text("许可证全文", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
             Text("Apache License 2.0：https://www.apache.org/licenses/LICENSE-2.0",
-                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("本应用界面全部为原生 Compose 实现；课表数据只保存在手机本地。除「检查更新」与天气功能外不联网。",
-                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         }
         Spacer(Modifier.height(8.dp))
         QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
@@ -763,16 +742,16 @@ fun UpdateSheet(onDismiss: () -> Unit, ctx: Context) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(if (release != null && com.qinghe.timetable.platform.UpdateChecker.compare(release!!.version, cur) > 0) "发现新版本" else "检查更新",
-                    fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(
                     release?.let { "版本 ${it.version}" } ?: "当前 v$cur",
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            TextButton(onClick = onDismiss) { Text("✕", fontSize = 18.sp) }
+            TextButton(onClick = onDismiss) { Text("关闭") }
         }
         Spacer(Modifier.height(6.dp))
-        Text(status, fontSize = 14.sp)
+        Text(status, style = MaterialTheme.typography.bodyMedium)
 
         val r = release
         if (r != null && com.qinghe.timetable.platform.UpdateChecker.compare(r.version, cur) > 0) {
@@ -788,7 +767,7 @@ fun UpdateSheet(onDismiss: () -> Unit, ctx: Context) {
                             "error" -> "下载失败"
                             else -> "准备下载"
                         },
-                        fontSize = 15.sp
+                        style = MaterialTheme.typography.labelLarge
                     )
                     LinearProgressIndicator(
                         progress = if (phase == "downloading") pct / 100f else if (phase == "done" || phase == "need-permission") 1f else 0f,
@@ -797,7 +776,7 @@ fun UpdateSheet(onDismiss: () -> Unit, ctx: Context) {
                         trackColor = MaterialTheme.colorScheme.surfaceContainer
                     )
                     if (channel.isNotEmpty() && phase == "downloading") {
-                        Text("下载渠道：$channel", fontSize = 11.sp,
+                        Text("下载渠道：$channel", style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
                     }
                 }
@@ -808,33 +787,33 @@ fun UpdateSheet(onDismiss: () -> Unit, ctx: Context) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
                     Row {
                         Column(Modifier.weight(1f)) {
-                            Text("当前版本", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(cur, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            Text("当前版本", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(cur, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                         }
                         Column(Modifier.weight(1f)) {
-                            Text("更新至", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(r.version, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                            Text("更新至", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(r.version, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.primary)
                         }
                     }
-                    Text("安装包 ${r.apkName}", fontSize = 12.sp,
+                    Text("安装包 ${r.apkName}", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
                 }
             }
             if (r.body.isNotBlank()) {
-                Text("本次更新", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
-                Text(r.body.take(900), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Text("本次更新", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
+                Text(r.body.take(900), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp))
             }
             if (phase == "need-permission") {
                 Text("需要「安装未知应用」权限。去设置里允许本应用安装后返回即可自动继续。",
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 10.dp))
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 10.dp))
             }
             if (phase == "error") {
-                Text("下载失败：$error", fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
+                Text("下载失败：$error", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             Spacer(Modifier.height(12.dp))
-            Text("其他下载渠道", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("其他下载渠道", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val src = com.qinghe.timetable.platform.GithubMirror.sourceOf(mirrorSource)
@@ -897,7 +876,7 @@ fun UpdateSheet(onDismiss: () -> Unit, ctx: Context) {
         }
         Spacer(Modifier.height(10.dp))
         TextButton(onClick = { showMirror = true }, modifier = Modifier.fillMaxWidth()) {
-            Text("下载镜像源设置", fontSize = 13.sp)
+            Text("下载镜像源设置", style = MaterialTheme.typography.bodySmall)
         }
     }
 
@@ -922,20 +901,21 @@ fun MirrorDialog(source: String, prefix: String, onSave: (String, String) -> Uni
     val sources = com.qinghe.timetable.platform.GithubMirror.SOURCES
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("下载镜像源", fontSize = 20.sp) },
+        title = { Text("下载镜像源", style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column {
-                Text("加速更新包下载；直连表示直接连 GitHub", fontSize = 12.sp,
+                Text("加速更新包下载；直连表示直接连 GitHub", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 sources.forEach { src ->
                     Row(
                         Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { selected = src.id },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(src.label, Modifier.weight(1f), fontSize = 15.sp,
+                        Text(src.label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
                             fontWeight = if (selected == src.id) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (selected == src.id) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                        if (selected == src.id) Text("✓", color = MaterialTheme.colorScheme.primary)
+                        if (selected == src.id) Text("已选", style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary)
                     }
                 }
                 if (selected == "custom") {
@@ -975,7 +955,7 @@ fun WeatherSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -
                 }.start()
             }
         }
-        if (status.isNotEmpty()) Text(status, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+        if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
         Spacer(Modifier.height(8.dp))
         QhBtn("关闭", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
     }
@@ -1019,14 +999,14 @@ fun PosterEditSheet(data: TimetableData, actions: TimetableActions, state: Timet
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Poster.THEMES.entries.take(4).forEach { (k, th) ->
                 FilterChip(selected = theme == k, onClick = { theme = k; actions.setPosterTheme(k) },
-                    label = { Text(th.name, fontSize = 12.sp) })
+                    label = { Text(th.name, style = MaterialTheme.typography.bodySmall) })
             }
         }
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Poster.THEMES.entries.drop(4).forEach { (k, th) ->
                 FilterChip(selected = theme == k, onClick = { theme = k; actions.setPosterTheme(k) },
-                    label = { Text(th.name, fontSize = 12.sp) })
+                    label = { Text(th.name, style = MaterialTheme.typography.bodySmall) })
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {

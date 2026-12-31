@@ -1,27 +1,6 @@
 package com.qinghe.timetable.ui
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import androidx.compose.foundation.Canvas as ComposeCanvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.qinghe.timetable.data.*
-import java.util.Calendar
 
 /** 莫奈取色：种子色 → OKLCH 色调板（与网页版 monet.js 算法一致） */
 object Monet {
@@ -132,31 +111,3 @@ object Monet {
 }
 
 fun argb(v: Long): Color = Color(v.toInt())
-
-/** 主题调色板（提供给 Compose 各页使用） */
-data class QhPalette(
-    val scheme: Monet.Scheme,
-    val dark: Boolean
-) {
-    val bg = argb(scheme.surface)
-    val card = argb(scheme.surfaceContainerLow)
-    val cardHigh = argb(scheme.surfaceContainer)
-    val text = argb(scheme.onSurface)
-    val muted = argb(scheme.onSurfaceVariant)
-    val primary = argb(scheme.primary)
-    val onPrimary = argb(scheme.onPrimary)
-    val primaryContainer = argb(scheme.primaryContainer)
-    val onPrimaryContainer = argb(scheme.onPrimaryContainer)
-    val tertiaryContainer = argb(scheme.tertiaryContainer)
-    val outline = argb(scheme.outline)
-    val outlineVariant = argb(scheme.outlineVariant)
-    val error = argb(scheme.error)
-    val secondaryContainer = argb(scheme.secondaryContainer)
-    val onSecondaryContainer = argb(scheme.onSecondaryContainer)
-}
-
-@Composable
-fun rememberPalette(seed: String, darkSeed: String, dark: Boolean): QhPalette =
-    remember(seed, darkSeed, dark) {
-        QhPalette(Monet.scheme(if (dark) darkSeed else seed, dark), dark)
-    }

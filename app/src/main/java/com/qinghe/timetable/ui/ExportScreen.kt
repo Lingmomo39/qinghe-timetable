@@ -13,6 +13,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Print
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -25,7 +30,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
@@ -89,94 +93,48 @@ fun ExportScreen(
             preview = bmp
         }
 
+    val listState = rememberLazyListState()
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp, 10.dp, 16.dp, 150.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = Modifier.fillMaxSize().qhScrollbar(listState),
+        state = listState,
+        contentPadding = QhPagePadding,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
-            val modeName = when (data.settings.viewMode) {
-                "time" -> "时刻表"; "mix" -> "混合表"; else -> "课程表"
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("导出与分享", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(modeName, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                    Text("9 种风格 · 9 种格式", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                TextButton(onClick = onOpenSettings) { Text("编辑", fontSize = 14.sp) }
+            QhScreenTitle(
+                title = when (data.settings.viewMode) {
+                    "time" -> "时刻表"; "mix" -> "混合表"; else -> "课程表"
+                },
+                subtitle = "选择风格与格式后导出"
+            ) {
+                TextButton(onClick = onOpenSettings) { Text("海报标题与画风") }
             }
         }
         item {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.glassSurface(
-                    shape = RoundedCornerShape(14.dp),
-                    opaqueColor = MaterialTheme.colorScheme.surfaceContainer,
-                    interactive = false
-                )
-            ) {
+            QhCard(Modifier.fillMaxWidth()) {
                 val bmp = preview
                 if (bmp != null) {
                     androidx.compose.foundation.Image(
                         bitmap = bmp.asImageBitmap(), contentDescription = "课表预览",
-                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(8.dp),
                         contentScale = ContentScale.Fit
                     )
                 } else {
                     Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-                        androidx.compose.material3.CircularProgressIndicator()
+                        CircularProgressIndicator()
                     }
                 }
             }
         }
         item { QhSection("海报风格") }
         item {
-            // 风格选项加一层浅色玻璃底板 + 明确的选中/未选中配色，避免和页面背景混在一起
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth().glassSurface(
-                    shape = RoundedCornerShape(18.dp),
-                    opaqueColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    interactive = false
-                )
-            ) {
+            QhCard(Modifier.fillMaxWidth()) {
                 Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(8.dp),
+                    Modifier.horizontalScroll(rememberScrollState()).padding(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Poster.STYLES.forEach { (k, style) ->
-                        val on = data.settings.posterStyle == k
-                        val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                        Box(
-                            Modifier
-                                .pressSpring(true, 0.94f, interaction)
-                                .background(
-                                    if (on) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.surfaceContainerLow,
-                                    RoundedCornerShape(50)
-                                )
-                                .border(
-                                    1.dp,
-                                    if (on) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.outlineVariant,
-                                    RoundedCornerShape(50)
-                                )
-                                .clickable(
-                                    interactionSource = interaction,
-                                    indication = null
-                                ) { onPickStyle(k) }
-                                .padding(horizontal = 14.dp, vertical = 9.dp)
-                        ) {
-                            Text(
-                                style.name, fontSize = 13.sp,
-                                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (on) MaterialTheme.colorScheme.onPrimary
-                                else MaterialTheme.colorScheme.onSurface
-                            )
-                        }
+                        QhChoiceChip(style.name, selected = data.settings.posterStyle == k) { onPickStyle(k) }
                     }
                 }
             }
@@ -184,73 +142,105 @@ fun ExportScreen(
         item {
             val cur = Poster.STYLES[data.settings.posterStyle] ?: Poster.STYLES["sakura"]!!
             Text(
-                "当前：「${cur.name}」 · " + when (cur.layout) {
-                    "table" -> "简洁网格，适合打印"
-                    "minimal" -> "极简留白，黑白表格"
-                    "elegant" -> "深色衬线，适合当壁纸"
-                    else -> "彩纸卡片 + 装饰，手绘感"
-                },
-                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                "当前选择：${cur.name}。风格会用于导出的海报与打印预览。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp)
             )
         }
         item { QhSection("导出格式") }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val formats = listOf(
-                    "png" to "PNG 图片", "pdf" to "PDF 文档",
-                    "xlsx" to "Excel 表格", "docx" to "Word 文档",
-                    "html" to "网页 HTML", "csv" to "CSV 文本",
-                    "doc" to "Word .doc", "share" to "分享卡"
-                )
-                formats.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { (k, label) ->
-                            QhBtn(label, Modifier.weight(1f), filled = kind == k) { kind = k }
+            val formats = listOf(
+                "png" to "PNG 图片", "pdf" to "PDF 文档",
+                "xlsx" to "Excel 表格", "docx" to "Word 文档",
+                "html" to "网页 HTML", "csv" to "CSV 文本",
+                "doc" to "Word .doc", "share" to "分享卡"
+            )
+            QhCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(4.dp)) {
+                    formats.chunked(2).forEach { row ->
+                        Row(Modifier.fillMaxWidth()) {
+                            row.forEach { (k, label) ->
+                                val on = kind == k
+                                Row(
+                                    Modifier
+                                        .weight(1f)
+                                        .clickable { kind = k }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    RadioButton(selected = on, onClick = { kind = k })
+                                    Text(label, style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface)
+                                }
+                            }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
                         }
-                        if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
-                val curName = formats.firstOrNull { it.first == kind }?.second ?: "PNG 图片"
-                Text(
-                    "已选：$curName · 保存到：$saveLabel",
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                QhBtn("确认导出", Modifier.fillMaxWidth()) {
-                    asyncExport(ctx, cfg, data, state, kind, saveLabel)
-                }
+            }
+        }
+        item {
+            val curName = mapOf(
+                "png" to "PNG 图片", "pdf" to "PDF 文档", "xlsx" to "Excel 表格",
+                "docx" to "Word 文档", "html" to "网页 HTML", "csv" to "CSV 文本",
+                "doc" to "Word .doc", "share" to "分享卡"
+            )[kind] ?: "PNG 图片"
+            Text(
+                "将导出：$curName · 保存到 $saveLabel",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp)
+            )
+        }
+        item {
+            QhBtn("确认导出", Modifier.fillMaxWidth()) {
+                asyncExport(ctx, cfg, data, state, kind, saveLabel)
             }
         }
         item { QhSection("保存位置") }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    if (saveCustom) "自定义：$saveLabel" else "默认：手机「下载」文件夹",
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QhBtn("选择文件夹", Modifier.weight(1f), filled = false) {
-                        dirPicker.launch(null)
-                    }
-                    QhBtn("恢复默认", Modifier.weight(1f), filled = false, enabled = saveCustom) {
-                        ExportPrefs.clear(ctx)
-                        saveLabel = "下载"
-                        saveCustom = false
-                        toast(ctx, "已恢复保存到「下载」")
+            QhCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                    Text(
+                        if (saveCustom) saveLabel else "下载文件夹",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        if (saveCustom) "导出文件保存到这个文件夹" else "手机「下载」文件夹，系统默认位置",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        QhBtn("选择保存文件夹", Modifier.weight(1f), filled = false) {
+                            dirPicker.launch(null)
+                        }
+                        QhBtn("恢复默认下载位置", Modifier.weight(1f), filled = false, enabled = saveCustom) {
+                            ExportPrefs.clear(ctx)
+                            saveLabel = "下载"
+                            saveCustom = false
+                            toast(ctx, "已恢复保存到下载文件夹")
+                        }
                     }
                 }
             }
         }
         item { QhSection("其他") }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QhBtn("系统打印", Modifier.weight(1f), filled = false) { printPoster(ctx, cfg, data) }
-                QhBtn("备份导出", Modifier.weight(1f), filled = false) { exportBackup(ctx, data) }
+            QhCard(Modifier.fillMaxWidth()) {
+                QhTile("系统打印", "交给系统打印服务", Icons.Outlined.Print) { printPoster(ctx, cfg, data) }
+                QhRowDivider()
+                QhTile("备份导出", "保存一份 JSON 备份", Icons.Outlined.Backup) { exportBackup(ctx, data) }
+                QhRowDivider()
+                QhTile("备份与恢复", "导入或导出完整数据", Icons.Outlined.FolderOpen) { onBackup() }
             }
         }
-        item { QhSection("数据") }
-        item {
-            QhBtn("备份与恢复", Modifier.fillMaxWidth(), filled = false) { onBackup() }
-        }
+
     }
 }
 

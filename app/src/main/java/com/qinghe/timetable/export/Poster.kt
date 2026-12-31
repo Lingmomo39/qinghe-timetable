@@ -134,9 +134,13 @@ object Poster {
     private fun drawCard(canvas: Canvas, cfg: PosterConfig, th: PosterTheme) {
         canvas.drawColor(c(if (cfg.decor) th.bg else th.bg))
         if (cfg.decor) {
-            val balloon = paint(android.graphics.Color.argb(40, Color.red(c(th.cloud)), Color.green(c(th.cloud)), Color.blue(c(th.cloud))), 260f)
-            canvas.drawText("☁", 240f, 280f, balloon)
-            canvas.drawText("🌿", 1360f, 330f, paint(Color.argb(60, 90, 160, 90), 180f))
+            // 装饰只用简单几何图形，不放 emoji 字符
+            val deco = Paint(Paint.ANTI_ALIAS_FLAG)
+            deco.color = Color.argb(36, Color.red(c(th.cloud)), Color.green(c(th.cloud)), Color.blue(c(th.cloud)))
+            canvas.drawCircle(250f, 200f, 96f, deco)
+            canvas.drawCircle(330f, 172f, 66f, deco)
+            deco.color = Color.argb(30, 90, 160, 90)
+            canvas.drawCircle(1370f, 250f, 70f, deco)
         }
         // 白纸
         val paper = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -304,6 +308,7 @@ object Poster {
             val bubble = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c(th.cloud); alpha = 70 }
             canvas.drawCircle(1220f, 90f, 54f, bubble)
             canvas.drawCircle(1360f, 130f, 34f, bubble)
+            canvas.drawCircle(1290f, 50f, 24f, bubble)
         }
         canvas.drawText("时刻表", 96f, 112f, paint(c(th.ink), 66f, true, Paint.Align.LEFT))
         canvas.drawText(cfg.footer, 98f, 160f, paint(c(th.ink), 26f, false, Paint.Align.LEFT))

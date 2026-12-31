@@ -12,6 +12,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.qinghe.timetable.data.*
 import java.util.Calendar
 
@@ -30,7 +31,6 @@ import java.util.Calendar
 @Composable
 fun ToolSheet(
     key: String, data: TimetableData, state: TimetableState, actions: TimetableActions,
-    palette: QhPalette,
     onDismiss: () -> Unit, onNavigate: (String) -> Unit
 ) {
     val ctx = LocalContext.current
@@ -91,9 +91,9 @@ fun ToolSheet(
 
 @Composable
 fun SheetTitle(title: String, sub: String? = null) {
-    Text(title, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+    Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
     if (!sub.isNullOrEmpty()) {
-        Text(sub, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -101,7 +101,7 @@ fun SheetTitle(title: String, sub: String? = null) {
 fun SimpleInfoSheet(title: String, sub: String, body: String, onDismiss: () -> Unit) {
     QhSheet(onDismiss) {
         SheetTitle(title, sub)
-        if (body.isNotEmpty()) Text(body, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+        if (body.isNotEmpty()) Text(body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
         Spacer(Modifier.height(16.dp))
         QhBtn("知道了", Modifier.fillMaxWidth()) { onDismiss() }
     }
@@ -119,7 +119,7 @@ fun AutoUpdateSheet(actions: TimetableActions, data: TimetableData, onDismiss: (
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth().clickable { actions.setAutoUpdate(!data.settings.autoUpdate) }
             .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("启动时自动检查新版本", Modifier.weight(1f), fontSize = 15.sp)
+            Text("启动时自动检查新版本", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
             Switch(checked = data.settings.autoUpdate, onCheckedChange = { actions.setAutoUpdate(it) })
         }
         Spacer(Modifier.height(12.dp))
@@ -131,15 +131,15 @@ fun AutoUpdateSheet(actions: TimetableActions, data: TimetableData, onDismiss: (
 @Composable
 fun FontSheet(actions: TimetableActions, data: TimetableData, onDismiss: () -> Unit) {
     QhSheet(onDismiss) {
-        SheetTitle("字体", "界面文字大小")
+        SheetTitle("字体大小", "界面文字大小")
         Text(
-            "系统把字体调大时，部分卡片和底栏可能挤在一起。打开「常规字体」后，本应用始终用标准字号，页面不会被撑破。",
-            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            "「常规字体」不跟随系统字体放大，避免卡片和底栏被撑破。",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp, bottom = 10.dp)
         )
         Row(Modifier.fillMaxWidth().clickable { actions.setRegularFont(!data.settings.regularFont) }
             .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("常规字体（不跟随系统字体放大）", Modifier.weight(1f), fontSize = 15.sp)
+            Text("常规字体（不跟随系统字体放大）", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
             Switch(checked = data.settings.regularFont, onCheckedChange = { actions.setRegularFont(it) })
         }
         Spacer(Modifier.height(12.dp))
@@ -152,7 +152,7 @@ fun GuideSheet(onDismiss: () -> Unit) {
     QhSheet(onDismiss) {
         SheetTitle("新手引导", "三步上手")
         Text("1. 今日页看今天的课，左右箭头切周次。\n2. 点课程看详情、改信息；空格子点一下就能加课。\n3. 在全周页右上角点「编辑」，批量改时间、节次和科目。",
-            fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+            style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
         Spacer(Modifier.height(16.dp))
         QhBtn("开始使用", Modifier.fillMaxWidth()) { onDismiss() }
     }
@@ -181,7 +181,7 @@ fun SearchSheet(data: TimetableData, state: TimetableState, onDismiss: () -> Uni
                 val d = parts.getOrNull(0)?.toIntOrNull() ?: 1
                 val p = state.periods.firstOrNull { it.id == parts.getOrNull(1) }
                 QhTile("${subjectName(l.subject)} · ${DAY_NAMES.getOrElse(d) { "" }} ${p?.label ?: ""}",
-                    "${l.teacher} ${l.room}".trim(), null) {
+                    "${l.teacher} ${l.room}".trim(), Icons.Outlined.Search) {
                     onDismiss()
                     onOpenLesson(key)
                 }
@@ -200,12 +200,12 @@ fun StatsSheet(data: TimetableData, onDismiss: () -> Unit) {
         Column(Modifier.padding(top = 12.dp).verticalScroll(rememberScrollState())) {
             counts.forEach { (sub, n) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(subjectName(sub), Modifier.width(76.dp), fontSize = 14.sp)
+                    Text(subjectName(sub), Modifier.width(76.dp), style = MaterialTheme.typography.bodyMedium)
                     LinearProgressIndicator(
                         progress = if (total > 0) n.toFloat() / total else 0f,
                         modifier = Modifier.weight(1f), trackColor = MaterialTheme.colorScheme.surfaceContainer
                     )
-                    Text("$n 节", Modifier.width(48.dp), fontSize = 12.sp)
+                    Text("$n 节", Modifier.width(48.dp), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -231,7 +231,7 @@ fun PomodoroSheet(actions: TimetableActions, onDismiss: () -> Unit) {
     }
     QhSheet(onDismiss) {
         SheetTitle("专注计时", "25 分钟专注，结束后记入学习时长")
-        Text(String.format("%02d:%02d", left / 60, left % 60), fontSize = 56.sp, fontWeight = FontWeight.Bold,
+        Text(String.format("%02d:%02d", left / 60, left % 60), style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(vertical = 18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QhBtn(if (running) "暂停" else "开始", Modifier.weight(1f)) { running = !running }
@@ -258,9 +258,9 @@ fun TodosSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> 
             data.todos.forEachIndexed { i, t ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(t.done, { actions.toggleTodo(i) })
-                    Text(t.text, Modifier.weight(1f), fontSize = 14.sp,
+                    Text(t.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
                         textDecoration = if (t.done) androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
-                    TextButton(onClick = { actions.removeTodo(i) }) { Text("删") }
+                    TextButton(onClick = { actions.removeTodo(i) }) { Text("删除") }
                 }
             }
         }
@@ -281,11 +281,11 @@ fun ExamsSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> 
             val days = Dates.daysBetween(today, Dates.parse(e.date))
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(e.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text(e.date, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(e.name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    Text(e.date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(if (days >= 0) "$days 天" else "已过", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                TextButton(onClick = { actions.removeExam(i) }) { Text("删") }
+                TextButton(onClick = { actions.removeExam(i) }) { Text("删除") }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -320,7 +320,7 @@ fun CopyTextSheet(data: TimetableData, state: TimetableState, onDismiss: () -> U
     }
     QhSheet(onDismiss) {
         SheetTitle("复制课表", "纯文本，直接发微信或备忘录")
-        Text(text, fontSize = 13.sp, modifier = Modifier.padding(vertical = 10.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 10.dp))
         QhBtn("复制", Modifier.fillMaxWidth()) {
             val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("timetable", text))
@@ -347,7 +347,7 @@ fun SpeakSheet(data: TimetableData, state: TimetableState, onDismiss: () -> Unit
     }
     QhSheet(onDismiss) {
         SheetTitle("朗读课表", "把今天的课表念出来")
-        Text(text, fontSize = 14.sp, modifier = Modifier.padding(vertical = 10.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 10.dp))
         QhBtn("开始朗读", Modifier.fillMaxWidth()) {
             val t = tts
             if (t == null) { toast(ctx, "语音引擎未就绪"); return@QhBtn }
@@ -443,7 +443,7 @@ fun DailyQuoteSheet(data: TimetableData, actions: TimetableActions, onDismiss: (
             ) { q ->
                 Text(
                     "“$q”",
-                    fontSize = 20.sp,
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Medium,
                     lineHeight = 30.sp,
                     color = MaterialTheme.colorScheme.onSurface
@@ -473,11 +473,11 @@ fun DarkModeToggleSheet(actions: TimetableActions, data: TimetableData, onDismis
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth().clickable { actions.setDark(!data.settings.dark) }
             .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("深色模式", Modifier.weight(1f), fontSize = 15.sp)
+            Text("深色模式", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
             Switch(checked = data.settings.dark, onCheckedChange = { actions.setDark(it) })
         }
         Text("深色下的主色可在「我的 → 主题配色」里再单独调整。",
-            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
         QhBtn("完成", Modifier.fillMaxWidth(), filled = false) { onDismiss() }
     }
