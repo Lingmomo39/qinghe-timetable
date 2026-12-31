@@ -95,8 +95,9 @@ fun WeekScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.width(36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(p.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        if (mode == "mix") Text(p.start, fontSize = 9.sp,
+                        Text(p.label, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface)
+                        if (mode == "mix") Text(p.start, fontSize = 10.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     for (c in 1..5) {
@@ -104,18 +105,28 @@ fun WeekScreen(
                         val l = data.lessons[key]
                         val shown = state.visible(l)
                         val isNow = today == c && nowIdx == pi
+                        val dark = isDarkSurface()
+                        val base = if (l != null && shown) Color(parseHexColor(subjectColor(data, l.subject))) else Color.Transparent
+                        // 深色模式下科目色偏暗，提亮字色；浅色模式略压暗，保证与浅底有区分
+                        val ink = if (dark) mixColor(base, Color.White, 0.60f) else mixColor(base, Color.Black, 0.12f)
                         Box(
-                            Modifier.weight(1f).padding(2.dp).height(52.dp)
+                            Modifier.weight(1f).padding(2.dp).height(54.dp)
                                 .glassSurface(
                                     shape = RoundedCornerShape(14.dp),
                                     opaqueColor = if (l != null && shown)
-                                        Color(parseHexColor(subjectColor(data, l.subject))).copy(alpha = .16f)
-                                    else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .85f),
+                                        base.copy(alpha = if (dark) .30f else .22f)
+                                    else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = .72f),
                                     tintColor = if (l != null && shown)
-                                        Color(parseHexColor(subjectColor(data, l.subject))).copy(alpha = .08f)
-                                    else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.35f)
+                                        base.copy(alpha = if (dark) .18f else .12f)
+                                    else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.30f)
                                 )
-                                .then(if (isNow) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp)) else Modifier)
+                                .then(
+                                    when {
+                                        isNow -> Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                                        l != null && shown -> Modifier.border(1.dp, base.copy(alpha = if (dark) .65f else .55f), RoundedCornerShape(14.dp))
+                                        else -> Modifier
+                                    }
+                                )
                                 .clickable {
                                     if (l != null && shown) onOpenLesson(key) else onEditLesson(key)
                                 },
@@ -123,13 +134,13 @@ fun WeekScreen(
                         ) {
                             when {
                                 l != null && shown -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(subjectShort(l.subject), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                                        color = Color(parseHexColor(subjectColor(data, l.subject))), maxLines = 1)
-                                    Text(l.teacher.take(1).ifEmpty { "·" }, fontSize = 10.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(subjectShort(l.subject), fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                                        color = ink, maxLines = 1)
+                                    Text(l.teacher.take(1).ifEmpty { "·" }, fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = .72f))
                                 }
-                                l != null && !shown -> Text("—", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                else -> Text("＋", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                l != null && !shown -> Text("—", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                else -> Text("＋", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .7f))
                             }
                         }
                     }
@@ -145,3 +156,11 @@ fun WeekScreen(
         }
     }
 }
+
+/** 在两种颜色之间线性混合 */
+private fun mixColor(a: Color, b: Color, t: Float): Color = Color(
+    red = a.red + (b.red - a.red) * t,
+    green = a.green + (b.green - a.green) * t,
+    blue = a.blue + (b.blue - a.blue) * t,
+    alpha = 1f
+)

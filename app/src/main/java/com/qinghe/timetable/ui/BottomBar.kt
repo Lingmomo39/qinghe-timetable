@@ -67,12 +67,13 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: Backdrop? = null
     val fallbackTint = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
     val liquidPart = ((amount - 0.45f) / 0.55f).coerceIn(0f, 1f)
 
-    // 拖拽状态：按下后进入 dragging，横向拖动让指示器连续滑动，松手落到最近页签
+    // 拖拽状态：按下后进入 dragging，指示器中心直接跟随手指，松手落到最近页签
     var dragging by remember { mutableStateOf(false) }
     var dragPos by remember { mutableFloatStateOf(selected.toFloat()) }
-    var dragDownX by remember { mutableFloatStateOf(0f) }
-    var dragStartPos by remember { mutableFloatStateOf(selected.toFloat()) }
     var tabWidthPx by remember { mutableFloatStateOf(1f) }
+    // pointerInput(Unit) 只创建一次，闭包会拿到旧的 selected/onSelect，这里用最新值
+    val currentSelected by rememberUpdatedState(selected)
+    val currentOnSelect by rememberUpdatedState(onSelect)
 
     LaunchedEffect(selected) {
         if (!dragging) dragPos = selected.toFloat()
@@ -80,7 +81,9 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: Backdrop? = null
 
     val index by animateFloatAsState(
         targetValue = if (dragging) dragPos else selected.toFloat(),
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = 1000f),
+        // 拖拽中直接跟手，不套弹簧，避免指示器落后手指
+        animationSpec = if (dragging) androidx.compose.animation.core.snap()
+        else spring(dampingRatio = 0.85f, stiffness = 1000f),
         label = "tabIndicator"
     )
     var lastSelected by remember { mutableStateOf(selected) }
@@ -170,26 +173,26 @@ fun BottomBar(selected: Int, onSelect: (Int) -> Unit, backdrop: Backdrop? = null
                 .padding(4.dp)
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
-                        onDragStart = {
+                        onDragStart = { start ->
                             dragging = true
-                            dragStartPos = selected.toFloat()
-                            dragDownX = 0f
+                            // 指示器中心对齐手指横坐标（第 i 个页签中心在 (i+0.5)*tabW）
+                            dragPos = ((start.x / tabWidthPx.coerceAtLeast(1f)) - 0.5f)
+                                .coerceIn(0f, TABS.size - 1f)
                         },
-                        onHorizontalDrag = { change, dragAmount ->
+                        onHorizontalDrag = { change, _ ->
                             change.consume()
-                            dragDownX += dragAmount
-                            val delta = dragDownX / tabWidthPx.coerceAtLeast(1f)
-                            dragPos = (dragStartPos + delta).coerceIn(0f, TABS.size - 1f)
+                            dragPos = ((change.position.x / tabWidthPx.coerceAtLeast(1f)) - 0.5f)
+                                .coerceIn(0f, TABS.size - 1f)
                         },
                         onDragEnd = {
                             val target = kotlin.math.round(dragPos).toInt().coerceIn(0, TABS.size - 1)
                             dragging = false
                             dragPos = target.toFloat()
-                            if (target != selected) onSelect(target)
+                            if (target != currentSelected) currentOnSelect(target)
                         },
                         onDragCancel = {
                             dragging = false
-                            dragPos = selected.toFloat()
+                            dragPos = currentSelected.toFloat()
                         }
                     )
                 },

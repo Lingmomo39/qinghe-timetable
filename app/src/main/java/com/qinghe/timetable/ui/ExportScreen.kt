@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -132,13 +133,51 @@ fun ExportScreen(
         }
         item { QhSection("海报风格") }
         item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Poster.STYLES.forEach { (k, style) ->
-                    FilterChip(
-                        selected = data.settings.posterStyle == k,
-                        onClick = { onPickStyle(k) },
-                        label = { Text(style.name, fontSize = 13.sp) }
-                    )
+            // 风格选项加一层浅色玻璃底板 + 明确的选中/未选中配色，避免和页面背景混在一起
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth().glassSurface(
+                    shape = RoundedCornerShape(18.dp),
+                    opaqueColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    interactive = false
+                )
+            ) {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Poster.STYLES.forEach { (k, style) ->
+                        val on = data.settings.posterStyle == k
+                        val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                        Box(
+                            Modifier
+                                .pressSpring(true, 0.94f, interaction)
+                                .background(
+                                    if (on) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surfaceContainerLow,
+                                    RoundedCornerShape(50)
+                                )
+                                .border(
+                                    1.dp,
+                                    if (on) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant,
+                                    RoundedCornerShape(50)
+                                )
+                                .clickable(
+                                    interactionSource = interaction,
+                                    indication = null
+                                ) { onPickStyle(k) }
+                                .padding(horizontal = 14.dp, vertical = 9.dp)
+                        ) {
+                            Text(
+                                style.name, fontSize = 13.sp,
+                                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (on) MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
                 }
             }
         }
