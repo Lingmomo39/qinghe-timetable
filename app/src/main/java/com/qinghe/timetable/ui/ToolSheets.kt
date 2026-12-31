@@ -445,7 +445,6 @@ fun DailyQuoteSheet(data: TimetableData, actions: TimetableActions, onDismiss: (
                     "“$q”",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Medium,
-                    lineHeight = 30.sp,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
