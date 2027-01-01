@@ -1,0 +1,13 @@
+{
+  "name": "qinghe-timetable-web",
+  "version": "6.6.0",
+  "private": true,
+  "description": "青禾课程表浏览器单文件版",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/smoke.test.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.1"
+  }
+}

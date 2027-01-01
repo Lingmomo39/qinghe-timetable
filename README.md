@@ -53,6 +53,12 @@ tools/make-icons.js   重新生成桌面图标
 - **界面色板预设**：`ui/Monet.kt` 里的 `PRESETS`
 - 改完 push，Actions 会自动重新打包并发布新版本到 Releases
 
+## 浏览器单文件版
+
+`web/dist/qinghe-timetable-6.6.0.html` 把整个 App 打进一个 HTML，浏览器双击即用、离线可玩，
+功能与 v6.6.0 原生版对齐（两套界面风格、37 个工具、海报导出、备份互通）。
+系统级能力（上课提醒、小组件、自动安装更新）在浏览器里不可用。详见 [web/README.md](web/README.md)。
+
 ## 版本
 
 - v6.1 纯原生版 · applicationId `com.qinghe.timetable`
