@@ -29,7 +29,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/** 主按钮 / 次按钮统一入口：圆角、无阴影、按压轻微回弹 */
+/**
+ * 主按钮 / 次按钮统一入口：无阴影、按压轻微回弹。
+ * 标准风格是 10dp 圆角（主按钮实色、次按钮描边）；
+ * 液态玻璃风格恢复旧版胶囊（主按钮实色、次按钮浅色填充）。
+ */
 @Composable
 fun QhBtn(
     text: String,
@@ -39,8 +43,12 @@ fun QhBtn(
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(10.dp)
-    val padding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)
+    val glass = LocalGlassAmount.current > 0.01f
+    val shape = if (glass) RoundedCornerShape(50) else RoundedCornerShape(10.dp)
+    val padding = if (glass) PaddingValues(horizontal = 20.dp, vertical = 11.dp)
+    else PaddingValues(horizontal = 16.dp, vertical = 2.dp)
+    val textStyle = if (glass) MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+    else MaterialTheme.typography.labelLarge
     if (filled) {
         Button(
             onClick = onClick, enabled = enabled,
@@ -49,7 +57,16 @@ fun QhBtn(
             interactionSource = interaction,
             contentPadding = padding,
             elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
-        ) { Text(text, style = MaterialTheme.typography.labelLarge) }
+        ) { Text(text, style = textStyle) }
+    } else if (glass) {
+        FilledTonalButton(
+            onClick = onClick, enabled = enabled,
+            modifier = modifier.heightIn(min = 44.dp).pressSpring(enabled, 0.98f, interaction),
+            shape = shape,
+            interactionSource = interaction,
+            contentPadding = padding,
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp)
+        ) { Text(text, style = textStyle) }
     } else {
         OutlinedButton(
             onClick = onClick, enabled = enabled,
@@ -57,7 +74,7 @@ fun QhBtn(
             shape = shape,
             interactionSource = interaction,
             contentPadding = padding
-        ) { Text(text, style = MaterialTheme.typography.labelLarge) }
+        ) { Text(text, style = textStyle) }
     }
 }
 
@@ -187,17 +204,27 @@ fun QhSection(title: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QhSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val glass = LocalGlassAmount.current > 0.01f
+    val dark = isDarkSurface()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        containerColor = if (glass) {
+            if (dark) Color(0xFF1C1C1E) else Color(0xFFF9F9FB)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        shape = if (glass) RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
         dragHandle = {
             Box(
                 Modifier
                     .padding(vertical = 10.dp)
-                    .size(width = 36.dp, height = 4.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp))
+                    .size(width = if (glass) 38.dp else 36.dp, height = if (glass) 5.dp else 4.dp)
+                    .background(
+                        MaterialTheme.colorScheme.outlineVariant,
+                        if (glass) RoundedCornerShape(50) else RoundedCornerShape(2.dp)
+                    )
             )
         }
     ) {
@@ -223,7 +250,10 @@ fun QhConfirm(title: String, text: String, onOk: () -> Unit, onCancel: () -> Uni
     )
 }
 
-/** 分段切换：选中块位移过渡，实色区分 */
+/**
+ * 分段切换：选中块位移过渡。
+ * 标准风格是 40dp 高、8dp 圆角的实色分段；液态玻璃风格恢复 44dp 高、胶囊形玻璃分段。
+ */
 @Composable
 fun QhSegmented(
     items: List<Pair<String, String>>,
@@ -233,13 +263,28 @@ fun QhSegmented(
 ) {
     val count = items.size
     val selectedIndex = items.indexOfFirst { it.first == selectedKey }.coerceAtLeast(0)
-    val pos by animateFloatAsState(targetValue = selectedIndex.toFloat(), label = "segPos")
-    val segShape = RoundedCornerShape(8.dp)
+    val pos by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 420f),
+        label = "segPos"
+    )
+    val glass = LocalGlassAmount.current > 0.01f
+    val segShape = if (glass) RoundedCornerShape(50) else RoundedCornerShape(8.dp)
+    val shell = if (glass) {
+        Modifier.glassSurface(
+            shape = segShape,
+            opaqueColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tintColor = if (isDarkSurface()) Color.White.copy(0.10f) else Color.White.copy(0.32f),
+            interactive = false
+        )
+    } else {
+        Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, segShape)
+    }
     Box(
         modifier
             .fillMaxWidth()
-            .height(40.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, segShape)
+            .height(if (glass) 44.dp else 40.dp)
+            .then(shell)
             .padding(3.dp)
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -249,7 +294,14 @@ fun QhSegmented(
                     .offset(x = itemW * pos)
                     .width(itemW)
                     .fillMaxHeight()
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow, segShape)
+                    .then(
+                        if (glass) Modifier.glassSurface(
+                            shape = segShape,
+                            opaqueColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            tintColor = Color.White.copy(0.30f),
+                            interactive = false
+                        ) else Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow, segShape)
+                    )
             )
             Row(Modifier.fillMaxSize()) {
                 items.forEach { (key, label) ->

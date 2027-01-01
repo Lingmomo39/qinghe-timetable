@@ -18,7 +18,8 @@ import com.qinghe.timetable.data.*
 fun MeScreen(
     data: TimetableData,
     state: TimetableState,
-    onOpenTool: (String) -> Unit
+    onOpenTool: (String) -> Unit,
+    onSetGlassUi: (Boolean) -> Unit = {}
 ) {
     val s = data.settings
     val listState = rememberLazyListState()
@@ -70,6 +71,13 @@ fun MeScreen(
                 QhTile("深色模式", if (s.dark) "深色" else "浅色", Icons.Outlined.DarkMode) { onOpenTool("dark") }
                 QhRowDivider()
                 QhTile("字体大小", if (s.regularFont) "常规字体" else "跟随系统", Icons.Outlined.FormatSize) { onOpenTool("font") }
+                QhRowDivider()
+                QhSwitchTile(
+                    "液态玻璃界面",
+                    if (s.glassUi) "开：光斑背景、模糊与折射的玻璃卡片和底栏"
+                    else "关：暖中性实色界面，无光斑与渐变",
+                    Icons.Outlined.BlurOn, s.glassUi
+                ) { onSetGlassUi(!s.glassUi) }
                 QhRowDivider()
                 QhTile("新手引导", "重新看一遍用法", Icons.Outlined.HelpOutline) { onOpenTool("guide") }
             }

@@ -31,11 +31,11 @@ import java.util.Calendar
 @Composable
 fun ToolSheet(
     key: String, data: TimetableData, state: TimetableState, actions: TimetableActions,
-    onDismiss: () -> Unit, onNavigate: (String) -> Unit
+    version: Int = 0, onDismiss: () -> Unit, onNavigate: (String) -> Unit
 ) {
     val ctx = LocalContext.current
     when (key) {
-        "daily-quote" -> DailyQuoteSheet(data, actions, onDismiss)
+        "daily-quote" -> DailyQuoteSheet(data, actions, version, onDismiss)
         "search" -> SearchSheet(data, state, onDismiss, onOpenLesson = { onNavigate("lesson:$it") })
         "stats" -> StatsSheet(data, onDismiss)
         "pomodoro" -> PomodoroSheet(actions, onDismiss)
@@ -84,7 +84,7 @@ fun ToolSheet(
         )
         "quick-panel" -> PeriodsSheet(data, actions, onDismiss)
         "profile" -> ProfileSheet(data, actions, onDismiss)
-        "poster-edit" -> PosterEditSheet(data, actions, state, onDismiss)
+        "poster-edit" -> PosterEditSheet(data, actions, state, version, onDismiss)
         else -> SimpleInfoSheet("工具", "这个工具暂时不可用", "", onDismiss)
     }
 }
@@ -411,15 +411,22 @@ val DAILY_QUOTES = listOf(
     "把注意力放回自己，世界会清爽很多。"
 )
 
+/**
+ * 当前该显示哪一句：按「一年中的第几天 + 累计偏移」选。
+ * 今日页的引文卡片与每日一句弹层都调用这里，保证两边永远同源。
+ */
+fun dailyQuoteOf(offset: Int): String {
+    val dayOfYear = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+    return DAILY_QUOTES[Math.floorMod(dayOfYear + offset, DAILY_QUOTES.size)]
+}
+
 @Composable
-fun DailyQuoteSheet(data: TimetableData, actions: TimetableActions, onDismiss: () -> Unit) {
+fun DailyQuoteSheet(
+    data: TimetableData, actions: TimetableActions, version: Int, onDismiss: () -> Unit
+) {
     val ctx = LocalContext.current
-    val dayOfYear = remember {
-        java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
-    }
-    val offset = data.settings.dailyQuoteOffset
-    val index = Math.floorMod(dayOfYear + offset, DAILY_QUOTES.size)
-    val quote = DAILY_QUOTES[index]
+    // 用 version 当 key：settings 是同一个可变对象，不跟着 version 重算的话「换一句」后弹层不会刷新
+    val quote = remember(version) { dailyQuoteOf(data.settings.dailyQuoteOffset) }
     QhSheet(onDismiss) {
         SheetTitle("每日一句", "按日期更新，也可以手动换一句")
         Spacer(Modifier.height(14.dp))
