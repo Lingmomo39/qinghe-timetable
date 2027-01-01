@@ -26,6 +26,22 @@ import com.qinghe.timetable.data.*
 import com.qinghe.timetable.platform.WidgetUpdater
 import com.qinghe.timetable.reminder.TimetableReminder
 
+/**
+ * 玻璃风格下给背景光斑压一层主题底色：光斑太艳时把整体拉回界面底色，
+ * 标准风格不使用。和旧版一样只在切换深浅色时平滑过渡。
+ */
+@Composable
+private fun BackgroundTint(dark: Boolean, tint: Color) {
+    val anim by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (dark) 0.18f else 0.22f,
+        animationSpec = tween(400),
+        label = "bgTint"
+    )
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        drawRect(tint.copy(alpha = anim))
+    }
+}
+
 /** 应用外壳：主题、底部导航、各页签切换、全局工具弹层 */
 @Composable
 fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: (Int) -> Unit) {
@@ -38,7 +54,16 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
     val data = remember(version) { store.data }
     val s = data.settings
     val scheme = Monet.scheme(if (s.dark) s.darkSeed else s.seed, s.dark)
-    val colorScheme = remember(s.seed, s.darkSeed, s.dark) { iosColorScheme(scheme, s.dark) }
+    val colorScheme = remember(s.seed, s.darkSeed, s.dark, s.glassUi) {
+        iosColorScheme(scheme, s.dark, glass = s.glassUi)
+    }
+    // 两套界面风格：标准实色 / 液态玻璃。玻璃模式的背景光斑单独录进 backdrop，
+    // UI 控件作为兄弟层绘制，所有玻璃消费者共享采样且互不递归。
+    val backdrop = rememberAppBackdrop(s.dark)
+    Glass.mode = if (s.glassUi) "liquid" else "off"
+    val glassAmount = rememberGlassAmount(s.glassUi)
+    // 开关切换时玻璃强度要渐变过去，背景与 backdrop 也跟着强度走，避免瞬间闪回
+    val glassOn = glassAmount > 0.01f
 
     var day by remember { mutableIntStateOf(1) }
     var weekOffset by remember { mutableIntStateOf(0) }
@@ -94,8 +119,22 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
     val fontDensity = if (s.regularFont) Density(baseDensity.density, 1f) else baseDensity
 
     MaterialTheme(colorScheme = colorScheme, typography = QhTypography, shapes = QhShapes) {
-        CompositionLocalProvider(LocalDensity provides fontDensity) {
+        CompositionLocalProvider(
+            LocalDensity provides fontDensity,
+            LocalGlassAmount provides glassAmount,
+            LocalGlassBackdrop provides if (glassOn) backdrop else null
+        ) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                if (glassOn) {
+                    Box(Modifier.fillMaxSize().captureBackdrop(backdrop)) {
+                        AmbientBackdrop(
+                            s.dark, Color(scheme.primary.toInt()), Modifier.fillMaxSize(),
+                            // 光斑不动：每帧重录 backdrop 会持续采样模糊，划不动列表
+                            animate = false
+                        )
+                        BackgroundTint(s.dark, MaterialTheme.colorScheme.background)
+                    }
+                }
                 Box(Modifier.fillMaxSize().statusBarsPadding()) {
                     AnimatedContent(
                         targetState = tab,
@@ -130,9 +169,10 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                         )
                         2 -> ExportScreen(data, state, onOpenSettings = { sheet = "poster-edit" },
                             onQuickPanel = { sheet = "periods" }, onBackup = { sheet = "backup" },
-                            onPickStyle = { actions.setStyle(it) })
+                            onPickStyle = { actions.setStyle(it) }, version = version)
                         3 -> ToolsScreen(data) { sheet = it }
-                        4 -> MeScreen(data, state, onOpenTool = { sheet = it })
+                        4 -> MeScreen(data, state, onOpenTool = { sheet = it },
+                            onSetGlassUi = { actions.setGlassUi(it) })
                     } }
                 }
                 updateNotice?.let { note ->
@@ -161,41 +201,40 @@ fun AppShell(store: TimetableStore, actions: TimetableActions, tab: Int, onTab: 
                 }
                 if (sheet == null && detailKey == null && editKey == null) {
                     Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()) {
-                        BottomBar(tab, onTab)
+                        BottomBar(tab, onTab, if (glassOn) backdrop else null)
                     }
                 }
             }
+            detailKey?.let { key ->
+                LessonDetailSheet(key, data, state, onDismiss = { detailKey = null },
+                    onEdit = { detailKey = null; editKey = key },
+                    onClear = { confirmClear = key },
+                    onProgress = { actions.setProgress(key, it) },
+                    onMove = { pair ->
+                        val (from, to) = pair.split("->")
+                        actions.swapLessons(from, to)
+                        detailKey = null
+                    })
+            }
+            editKey?.let { key ->
+                LessonEditSheet(
+                    key, data, state, actions,
+                    onDismiss = { editKey = null }
+                )
+            }
+            confirmClear?.let { key ->
+                QhConfirm("清空这节课？", "清空后这一格会变成空课，可以重新添加。",
+                    onOk = { actions.clearLesson(key); confirmClear = null; detailKey = null },
+                    onCancel = { confirmClear = null })
+            }
+            sheet?.let { key ->
+                ToolSheet(key, data, state, actions, version,
+                    onDismiss = { sheet = null },
+                    onNavigate = {
+                        if (it.startsWith("lesson:")) detailKey = it.removePrefix("lesson:")
+                        else sheet = it
+                    })
+            }
         }
-    }
-
-    detailKey?.let { key ->
-        LessonDetailSheet(key, data, state, onDismiss = { detailKey = null },
-            onEdit = { detailKey = null; editKey = key },
-            onClear = { confirmClear = key },
-            onProgress = { actions.setProgress(key, it) },
-            onMove = { pair ->
-                val (from, to) = pair.split("->")
-                actions.swapLessons(from, to)
-                detailKey = null
-            })
-    }
-    editKey?.let { key ->
-        LessonEditSheet(
-            key, data, state, actions,
-            onDismiss = { editKey = null }
-        )
-    }
-    confirmClear?.let { key ->
-        QhConfirm("清空这节课？", "清空后这一格会变成空课，可以重新添加。",
-            onOk = { actions.clearLesson(key); confirmClear = null; detailKey = null },
-            onCancel = { confirmClear = null })
-    }
-    sheet?.let { key ->
-        ToolSheet(key, data, state, actions,
-            onDismiss = { sheet = null },
-            onNavigate = {
-                if (it.startsWith("lesson:")) detailKey = it.removePrefix("lesson:")
-                else sheet = it
-            })
     }
 }

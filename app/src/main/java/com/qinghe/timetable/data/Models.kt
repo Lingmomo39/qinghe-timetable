@@ -43,7 +43,8 @@ data class Settings(
     var darkSeed: String = "#7a8fd8",
     var haptic: Boolean = true,
     var liquidGlass: Boolean = true,   // 液态玻璃效果开关（兼容旧设置）
-    var glassMode: String = "liquid",  // off / glass / liquid
+    var glassMode: String = "liquid",  // off / glass / liquid（旧字段，保留兼容）
+    var glassUi: Boolean = false,      // 界面风格：false 标准实色 / true 液态玻璃
     var dailyQuoteOffset: Int = 0,     // 每日一句「换一句」累计偏移，今日页与弹层共享
     var regularFont: Boolean = false,  // 常规字体：不跟随系统字体放大，避免大字体撑破布局
     var school: String = "青禾中学",
@@ -105,6 +106,7 @@ class TimetableData {
         st.put("haptic", settings.haptic)
         st.put("liquidGlass", settings.liquidGlass)
         st.put("glassMode", settings.glassMode)
+        st.put("glassUi", settings.glassUi)
         st.put("dailyQuoteOffset", settings.dailyQuoteOffset)
         st.put("regularFont", settings.regularFont)
         st.put("school", settings.school)
@@ -169,6 +171,7 @@ class TimetableData {
             s.haptic = st.optBoolean("haptic", s.haptic)
             s.liquidGlass = st.optBoolean("liquidGlass", s.liquidGlass)
             s.glassMode = st.optString("glassMode", if (s.liquidGlass) "liquid" else "off")
+            s.glassUi = st.optBoolean("glassUi", false)
             s.dailyQuoteOffset = st.optInt("dailyQuoteOffset", 0)
             s.regularFont = st.optBoolean("regularFont", false)
             s.school = st.optString("school", s.school)

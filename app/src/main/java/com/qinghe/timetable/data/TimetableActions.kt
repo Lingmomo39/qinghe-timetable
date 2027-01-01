@@ -102,6 +102,7 @@ class TimetableActions(private val store: TimetableStore) {
     fun setDark(on: Boolean) { settings.dark = on; store.save() }
     fun setLiquidGlass(on: Boolean) { settings.liquidGlass = on; store.save() }
     fun setGlassMode(mode: String) { settings.glassMode = mode; store.save() }
+    fun setGlassUi(on: Boolean) { settings.glassUi = on; store.save() }
     fun nextDailyQuote() { settings.dailyQuoteOffset += 1; store.save() }
     fun setRegularFont(on: Boolean) { settings.regularFont = on; store.save() }
     fun setSubjectColor(subject: String, hex: String) { settings.subColors[subject] = hex; store.save() }

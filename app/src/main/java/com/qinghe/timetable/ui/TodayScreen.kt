@@ -135,8 +135,7 @@ fun TodayScreen(
             }
         }
         item {
-            val dayOfYear = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
-            val quote = DAILY_QUOTES[Math.floorMod(dayOfYear + data.settings.dailyQuoteOffset, DAILY_QUOTES.size)]
+            val quote = dailyQuoteOf(data.settings.dailyQuoteOffset)
             QhCard(Modifier.fillMaxWidth(), onClick = onOpenDailyQuote) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),

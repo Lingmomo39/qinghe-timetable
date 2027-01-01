@@ -527,8 +527,46 @@ object Poster {
         return bmp
     }
 
-    fun geoFor(width: Int, height: Int): FloatArray {
-        val sx = width.toFloat() / W; val sy = height.toFloat() / H
-        return floatArrayOf(150f * sx, 300f * sy, 150f * sx, (1450f - 150f - 150f) / 5f * sx, (1020f - 300f - 76f) / 8f * sy, 76f * sy)
+    /**
+     * 课程网格的几何：[left, labelW, top, headH, colW, rowH]，按 1600×1200 坐标。
+     * 供「海报图上直接点格子改科目」把点击位置映射回行列；时刻表 / 混合表没有 5×8 课程网格，返回 null。
+     */
+    fun gridGeometry(cfg: PosterConfig, width: Int = W, height: Int = H): FloatArray? {
+        val layout = when (STYLES[cfg.style]?.layout) {
+            "custom" -> cfg.custom.layout.ifEmpty { "card" }
+            null -> "card"
+            else -> STYLES[cfg.style]!!.layout
+        }
+        val left: Float
+        val right: Float
+        val top: Float
+        val bottom: Float
+        val labelW: Float
+        val headH: Float
+        when (layout) {
+            "table" -> {
+                left = 96f; right = W - 96f; top = 268f; bottom = H - 132f
+                labelW = 170f; headH = 96f
+            }
+            "minimal" -> {
+                left = 110f; right = 1490f; top = 270f; bottom = 1030f
+                labelW = 170f; headH = 84f
+            }
+            "elegant" -> {
+                left = 130f; right = 1470f; top = 250f; bottom = 1020f
+                labelW = 160f; headH = 86f
+            }
+            else -> {
+                left = 150f; right = 1450f; top = 300f; bottom = 1020f
+                labelW = 150f; headH = 76f
+            }
+        }
+        val sx = width.toFloat() / W
+        val sy = height.toFloat() / H
+        return floatArrayOf(
+            left * sx, labelW * sx, top * sy, headH * sy,
+            (right - left - labelW) / 5f * sx,
+            (bottom - top - headH) / 8f * sy
+        )
     }
 }

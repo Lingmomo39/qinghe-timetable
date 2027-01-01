@@ -5,6 +5,11 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.border
@@ -17,11 +22,22 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.qinghe.timetable.data.*
 import com.qinghe.timetable.export.Poster
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.floor
 import java.util.Calendar
 
 @Composable
@@ -679,7 +695,8 @@ fun OpenSourceSheet(onDismiss: () -> Unit) {
                 "AndroidX / Jetpack Compose / Material Components" to "Apache License 2.0 · Copyright (C) The Android Open Source Project\n用途：界面框架、Compose UI、Material 组件、Activity 等基础能力\n来源：https://developer.android.com/jetpack",
                 "Kotlin 标准库 / kotlinx.coroutines" to "Apache License 2.0 · Copyright (C) JetBrains s.r.o. 及 Kotlin 贡献者\n用途：应用主要开发语言与协程并发库\n来源：https://kotlinlang.org/",
                 "Material Icons Extended (androidx.compose.material:material-icons-extended)" to "Apache License 2.0 · Copyright (C) Google LLC\n用途：Material 3 界面中的功能图标\n来源：https://github.com/google/material-design-icons",
-                "Geist / Newsreader 字体" to "SIL Open Font License 1.1 · Copyright (C) The Geist Project Authors / The Newsreader Project Authors\n用途：界面无衬线字体与标题衬线字体\n来源：https://github.com/vercel/geist-font · https://github.com/productiontype/Newsreader"
+                "Geist / Newsreader 字体" to "SIL Open Font License 1.1 · Copyright (C) The Geist Project Authors / The Newsreader Project Authors\n用途：界面无衬线字体与标题衬线字体\n来源：https://github.com/vercel/geist-font · https://github.com/productiontype/Newsreader",
+                "Miuix Blur / BiliPai LiquidGlass" to "Apache License 2.0 · Copyright (C) compose-miuix-ui contributors / Kyant0\n用途：液态玻璃界面的模糊、光谱色散折射与高光渲染\n来源：https://github.com/compose-miuix-ui/miuix · https://github.com/Kyant0/AndroidLiquidGlass"
             ).forEach { (name, desc) ->
                 Text(name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
                 Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -987,34 +1004,151 @@ fun RemindSheet(actions: TimetableActions, onDismiss: () -> Unit, ctx: Context) 
     }
 }
 
+/**
+ * 海报编辑：预览图直接点格子改科目（课程表模式），标题 / 画风 / 装饰照常调整。
+ * 改科目立即写入并保存，所以预览会跟着刷新。
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun PosterEditSheet(data: TimetableData, actions: TimetableActions, state: TimetableState, onDismiss: () -> Unit) {
+fun PosterEditSheet(
+    data: TimetableData, actions: TimetableActions, state: TimetableState,
+    version: Int, onDismiss: () -> Unit
+) {
+    val ctx = LocalContext.current
     var title by remember { mutableStateOf(data.settings.posterTitle) }
-    var theme by remember { mutableStateOf(data.settings.posterTheme) }
-    var decor by remember { mutableStateOf(data.settings.posterDecor) }
+    var sel by remember { mutableStateOf<Pair<Int, Int>?>(null) }   // 列(0..4) 到 行(0..7)
+    val editable = data.settings.viewMode == "course"
+    // 预览始终用已保存的设置（标题点「保存标题」才生效），避免输入时反复整张重绘
+    val cfg = remember(version, data.settings.posterStyle, data.settings.viewMode, state.weekNo) {
+        buildPosterConfig(data, state)
+    }
+    var preview by remember(cfg) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(cfg) {
+        preview = null
+        preview = withContext(Dispatchers.Default) { renderPosterBitmap(data, cfg) }
+    }
     QhSheet(onDismiss) {
-        SheetTitle("海报编辑", "直接改标题、画风与装饰")
+        SheetTitle("海报编辑", "点图上的格子改科目；标题、画风与装饰在下方调整")
+        Spacer(Modifier.height(8.dp))
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(4f / 3f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        ) {
+            val bmp = preview
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp.asImageBitmap(), contentDescription = "海报预览",
+                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit
+                )
+            } else {
+                CircularProgressIndicator(Modifier.align(Alignment.Center))
+            }
+            if (editable && bmp != null) {
+                val highlight = MaterialTheme.colorScheme.primary
+                // 点击位置换算回 1600×1200 画布坐标，再按当前画风的网格几何算行列
+                Canvas(
+                    Modifier.matchParentSize().pointerInput(cfg) {
+                        detectTapGestures { off ->
+                            val geo = Poster.gridGeometry(cfg) ?: return@detectTapGestures
+                            val px = off.x / size.width * Poster.W
+                            val py = off.y / size.height * Poster.H
+                            val c = floor(((px - geo[0] - geo[1]) / geo[4]).toDouble()).toInt()
+                            val r = floor(((py - geo[2] - geo[3]) / geo[5]).toDouble()).toInt()
+                            sel = if (c in 0..4 && r in 0..7) c to r else null
+                        }
+                    }
+                ) {
+                    val geo = Poster.gridGeometry(cfg)
+                    val cell = sel
+                    if (geo != null && cell != null) {
+                        val sx = size.width / Poster.W
+                        val sy = size.height / Poster.H
+                        val x = (geo[0] + geo[1] + geo[4] * cell.first) * sx
+                        val y = (geo[2] + geo[3] + geo[5] * cell.second) * sy
+                        drawRoundRect(
+                            color = highlight,
+                            topLeft = Offset(x, y),
+                            size = Size(geo[4] * sx, geo[5] * sy),
+                            cornerRadius = CornerRadius(6.dp.toPx()),
+                            style = Stroke(width = 2.dp.toPx())
+                        )
+                    }
+                }
+            }
+        }
+        if (!editable) {
+            Text(
+                "当前是时刻表 / 混合表，没有课程网格可点。切回课程表后再点格子改科目。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        } else {
+            val cell = sel
+            val period = cell?.let { state.periods.getOrNull(it.second + 1) }
+            if (cell == null || period == null) {
+                Text(
+                    "点图上的任意格子改科目",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            } else {
+                val day = cell.first + 1
+                val key = actions.key(day, period.id)
+                val cur = data.lessons[key]
+                Text(
+                    "${DAY_NAMES[day]} · 第 ${cell.second + 1} 节 · 现在：${cur?.let { subjectName(it.subject) } ?: "空课"}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(top = 10.dp)
+                )
+                FlowRow(
+                    Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SUBJECTS.forEach { sub ->
+                        QhChoiceChip(sub.name, selected = cur?.subject == sub.key) {
+                            actions.saveLesson(
+                                day, period.id,
+                                (cur ?: Lesson()).copy(subject = sub.key),
+                                bindTeacher = false
+                            )
+                            toast(ctx, "已改成${sub.name}")
+                        }
+                    }
+                }
+                if (cur != null) {
+                    Spacer(Modifier.height(8.dp))
+                    QhBtn("清空这格", Modifier.fillMaxWidth(), filled = false) {
+                        actions.clearLesson(key)
+                        toast(ctx, "已清空 ${DAY_NAMES[day]} 第 ${cell.second + 1} 节")
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
         OutlinedTextField(title, { title = it }, label = { Text("标题") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Poster.THEMES.entries.take(4).forEach { (k, th) ->
-                FilterChip(selected = theme == k, onClick = { theme = k; actions.setPosterTheme(k) },
-                    label = { Text(th.name, style = MaterialTheme.typography.bodySmall) })
+        Text("画风", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Poster.STYLES.forEach { (k, style) ->
+                QhChoiceChip(style.name, selected = data.settings.posterStyle == k) {
+                    actions.setStyle(k)
+                }
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Poster.THEMES.entries.drop(4).forEach { (k, th) ->
-                FilterChip(selected = theme == k, onClick = { theme = k; actions.setPosterTheme(k) },
-                    label = { Text(th.name, style = MaterialTheme.typography.bodySmall) })
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(decor, { decor = it; actions.setPosterDecor(it) })
-            Text("显示装饰")
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+            Checkbox(data.settings.posterDecor, { actions.setPosterDecor(it) })
+            Text("显示装饰", style = MaterialTheme.typography.bodyMedium)
         }
         Spacer(Modifier.height(10.dp))
-        QhBtn("保存", Modifier.fillMaxWidth()) {
+        QhBtn("保存标题", Modifier.fillMaxWidth()) {
             actions.setPosterTitle(title)
             onDismiss()
         }

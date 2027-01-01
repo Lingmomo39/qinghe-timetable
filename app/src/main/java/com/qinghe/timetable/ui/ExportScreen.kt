@@ -48,10 +48,13 @@ fun ExportScreen(
     onOpenSettings: () -> Unit,
     onQuickPanel: () -> Unit,
     onBackup: () -> Unit,
-    onPickStyle: (String) -> Unit
+    onPickStyle: (String) -> Unit,
+    version: Int = 0
 ) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val cfg = remember(data, state.weekNo, state.weekType, data.settings.posterStyle, data.settings.viewMode) {
+    // version：数据是同一个可变对象，改课 / 改标题 / 改画风后要靠它触发重算与重绘
+    val cfg = remember(version, data, state.weekNo, state.weekType, data.settings.posterStyle,
+        data.settings.viewMode, data.settings.posterTitle, data.settings.posterDecor) {
         buildPosterConfig(data, state)
     }
     // 点格式只切换选中项，点「确认导出」才真正生成并保存
@@ -83,13 +86,7 @@ fun ExportScreen(
     var preview by remember(cfg) { mutableStateOf<android.graphics.Bitmap?>(null) }
         LaunchedEffect(cfg) {
             preview = null
-            val bmp = withContext(Dispatchers.Default) {
-                when (data.settings.viewMode) {
-                    "time" -> Poster.renderTimeTable(cfg)
-                    "mix" -> Poster.renderMix(cfg)
-                    else -> Poster.render(cfg)
-                }
-            }
+            val bmp = withContext(Dispatchers.Default) { renderPosterBitmap(data, cfg) }
             preview = bmp
         }
 
@@ -105,13 +102,13 @@ fun ExportScreen(
                 title = when (data.settings.viewMode) {
                     "time" -> "时刻表"; "mix" -> "混合表"; else -> "课程表"
                 },
-                subtitle = "选择风格与格式后导出"
+                subtitle = "点预览图可改格子，选好风格与格式后导出"
             ) {
-                TextButton(onClick = onOpenSettings) { Text("海报标题与画风") }
+                TextButton(onClick = onOpenSettings) { Text("编辑海报") }
             }
         }
         item {
-            QhCard(Modifier.fillMaxWidth()) {
+            QhCard(Modifier.fillMaxWidth(), onClick = onOpenSettings) {
                 val bmp = preview
                 if (bmp != null) {
                     androidx.compose.foundation.Image(
@@ -274,11 +271,11 @@ private fun asyncExport(
 
 fun buildPosterConfig(data: TimetableData, state: TimetableState): PosterConfig {
     val grid = mutableListOf<MutableList<String?>>()
+    // 海报固定 8 行，对应节次列表里的第 1~8 节（索引 1..8，跳过 p0 早读），与旧网页版一致
     for (c in 0 until 5) {
         val col = mutableListOf<String?>()
-        val rows = state.periods.size.coerceAtMost(12)
-        for (r in 0 until rows) {
-            val p = state.periods.getOrNull(r)
+        for (r in 0 until 8) {
+            val p = state.periods.getOrNull(r + 1)
             if (p == null) { col.add(null); continue }
             val l = data.lessons["${c + 1}-${p.id}"]
             col.add(if (l != null && state.visible(l)) subjectShort(l.subject) else null)
@@ -301,11 +298,7 @@ fun buildPosterConfig(data: TimetableData, state: TimetableState): PosterConfig 
 }
 
 fun exportImage(ctx: Context, cfg: PosterConfig, data: TimetableData, state: TimetableState, kind: String): String? {
-    val bmp = when (data.settings.viewMode) {
-        "time" -> Poster.renderTimeTable(cfg)
-        "mix" -> Poster.renderMix(cfg)
-        else -> Poster.render(cfg)
-    }
+    val bmp = renderPosterBitmap(data, cfg)
     return if (kind == "png") {
         FileSaver.saveBitmap(ctx, "课程表-${state.weekNo}周.png", bmp)
     } else {
@@ -313,6 +306,14 @@ fun exportImage(ctx: Context, cfg: PosterConfig, data: TimetableData, state: Tim
         FileSaver.saveBytes(ctx, "课程表-${state.weekNo}周.pdf", "application/pdf", pdf)
     }
 }
+
+/** 按当前视图模式渲染海报位图：课程表 / 时刻表 / 混合表 */
+fun renderPosterBitmap(data: TimetableData, cfg: PosterConfig): android.graphics.Bitmap =
+    when (data.settings.viewMode) {
+        "time" -> Poster.renderTimeTable(cfg)
+        "mix" -> Poster.renderMix(cfg)
+        else -> Poster.render(cfg)
+    }
 
 fun exportText(ctx: Context, data: TimetableData, state: TimetableState, kind: String): String? {
     val cfg = buildPosterConfig(data, state)
