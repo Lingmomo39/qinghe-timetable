@@ -72,6 +72,7 @@ input, select, textarea {
   border: 1px solid transparent; border-radius: var(--r-sm); padding: 12px 14px; width: 100%; transition: background .2s, border-color .2s;
 }
 input:focus, select:focus, textarea:focus { outline: none; background: var(--md-surface-container-high); border-color: var(--md-primary); }
+input[type="radio"], input[type="checkbox"] { width: auto; padding: 0; flex: none; accent-color: var(--md-primary); }
 :focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
 
 /* 标准实色背景：不透明暖中性纸张底，无光斑、无渐变 */
@@ -507,6 +508,28 @@ html[data-ui="standard"][data-dark="1"] {
   --md-error: #f2b8b5;
 }
 html[data-ui="standard"][data-dark="1"] body { background: #191816; }
+html[data-ui="standard"][data-dark="1"] .appbar { background: var(--md-surface); border-bottom-color: var(--md-outline-variant); box-shadow: none; }
+html[data-ui="glass"][data-dark="1"] .appbar { background: rgba(18,18,22,.92); border-bottom-color: #38383a; box-shadow: none; }
+html[data-ui="standard"][data-dark="1"] .sheet { background: #22211e; border-top-color: #3a3732; }
+html[data-ui="standard"][data-dark="1"] .card, html[data-ui="standard"][data-dark="1"] .tile,
+html[data-ui="standard"][data-dark="1"] .lcard, html[data-ui="standard"][data-dark="1"] .day,
+html[data-ui="standard"][data-dark="1"] .quote-card { background: #22211e; }
+html[data-ui="standard"][data-dark="1"] .btn.tonal { background: #2a2825; color: var(--md-primary); border-color: #3a3732; }
+html[data-ui="standard"][data-dark="1"] .btn.outlined { border-color: #6f6a61; }
+html[data-ui="standard"][data-dark="1"] .modebar { background: #2a2825; }
+html[data-ui="standard"][data-dark="1"] .chiprow button, html[data-ui="standard"][data-dark="1"] .chipwrap button,
+html[data-ui="standard"][data-dark="1"] .qbtn { background: #2a2825; color: var(--md-on-surface); }
+html[data-ui="standard"][data-dark="1"] .navbar { background: #2a2825; }
+html[data-ui="standard"][data-dark="1"] .nav-indicator i { background: color-mix(in oklab, var(--md-primary) 30%, transparent); }
+html[data-ui="standard"][data-dark="1"] .tool { background: #22211e; border-color: transparent; }
+html[data-ui="standard"][data-dark="1"] .hero-pill { background: #22211e; border-color: #3a3732; }
+html[data-ui="standard"][data-dark="1"] .hero-pill .menu, html[data-ui="standard"][data-dark="1"] .tool .ico { background: #2a2825; }
+html[data-ui="standard"][data-dark="1"] .section-card .tile { background: transparent; }
+html[data-ui="standard"][data-dark="1"] .day.on { background: var(--md-primary); color: var(--md-on-primary); }
+html[data-ui="standard"][data-dark="1"] .lcard.now { background: var(--md-primary-container); }
+html[data-ui="standard"][data-dark="1"] .next { background: #2a2825; }
+html[data-ui="standard"][data-dark="1"] input, html[data-ui="standard"][data-dark="1"] select,
+html[data-ui="standard"][data-dark="1"] textarea { background: #2a2825; color: var(--md-on-surface); }
 input, select, textarea { color: var(--md-on-surface); }
 [data-dark="1"] input::placeholder, [data-dark="1"] textarea::placeholder { color: var(--md-on-surface-variant); opacity: .8; }
 [data-dark="1"] .nav-indicator i { background: color-mix(in oklab, var(--md-primary) 30%, transparent); }
